@@ -1,0 +1,26 @@
+# Python / Sanal Ortam
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env/
+
+# PyCharm Ayar Klasörü
+.idea/
+
+# Veri Setleri ve Geçici Dosyalar
+data/
+datasets/
+*.zip
+*.tar.gz
+*.jpg
+*.png
+
+# Model Ağırlıkları ve Çıktılar
+weights/
+checkpoints/
+*.pth
+*.pt
+*.onnx
+*.tflite
+*.h5

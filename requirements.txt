@@ -1,0 +1,13 @@
+torch
+torchvision
+torchaudio
+pandas
+numpy
+scikit-learn
+Pillow
+opencv-python
+matplotlib
+fastapi
+uvicorn
+python-multipart
+tqdm
