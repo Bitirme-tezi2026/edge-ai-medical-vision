@@ -1,0 +1,8 @@
+model,provider,size_mb,mean_auroc,mean_opt_f1,f1_at_05,mean_ms,p50_ms,p95_ms,fps,process_ram_mb,model_ram_delta_mb
+baseline_densenet121.onnx,CUDAExecutionProvider,26.98,0.8393,0.4597,0.3412,9.72,9.67,10.1,102.8,1149.6,462.3
+structured_20.onnx,CUDAExecutionProvider,17.08,0.8157,0.4497,0.326,11.92,11.9,12.31,83.9,1226.8,158.8
+structured_40.onnx,CUDAExecutionProvider,9.8,0.7877,0.4412,0.3148,8.74,8.66,9.39,114.4,1231.6,90.7
+structured_60.onnx,CUDAExecutionProvider,4.4,0.81,0.4522,0.3162,8.94,8.92,9.48,111.8,1248.6,103.6
+unstructured_20.onnx,CUDAExecutionProvider,26.98,0.8144,0.4315,0.3083,9.81,9.68,11.36,101.9,1251.2,86.6
+unstructured_40.onnx,CUDAExecutionProvider,26.98,0.8411,0.4481,0.333,10.0,10.1,10.53,100.0,1250.8,86.0
+unstructured_60.onnx,CUDAExecutionProvider,26.98,0.8101,0.4496,0.3415,9.84,9.75,10.47,101.7,1253.6,71.6

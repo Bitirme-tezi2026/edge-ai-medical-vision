@@ -1,0 +1,8 @@
+model,provider,size_mb,mean_auroc,mean_opt_f1,f1_at_05,mean_ms,p50_ms,p95_ms,fps,process_ram_mb,model_ram_delta_mb
+baseline_densenet121.onnx,CPUExecutionProvider,26.98,0.8394,0.46,0.3416,18.2,18.32,19.8,54.9,773.6,88.5
+structured_20.onnx,CPUExecutionProvider,17.08,0.8157,0.4496,0.325,21.48,21.18,24.46,46.6,748.5,45.4
+structured_40.onnx,CPUExecutionProvider,9.8,0.7878,0.4412,0.3148,15.14,14.9,17.54,66.1,738.5,18.1
+structured_60.onnx,CPUExecutionProvider,4.4,0.81,0.4522,0.3162,9.66,9.49,11.81,103.6,731.9,9.9
+unstructured_20.onnx,CPUExecutionProvider,26.98,0.8143,0.4315,0.3083,18.54,18.7,19.79,53.9,758.8,36.8
+unstructured_40.onnx,CPUExecutionProvider,26.98,0.8412,0.4481,0.333,18.03,18.1,19.55,55.5,759.0,50.6
+unstructured_60.onnx,CPUExecutionProvider,26.98,0.8101,0.4496,0.341,18.49,18.77,19.8,54.1,759.2,49.7
