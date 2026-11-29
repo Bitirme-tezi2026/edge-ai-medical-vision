@@ -15,6 +15,7 @@ datasets/
 *.tar.gz
 *.jpg
 *.png
+gonder.py
 
 # Model Ağırlıkları ve Çıktılar
 weights/
