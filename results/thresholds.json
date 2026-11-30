@@ -1,0 +1,21 @@
+{
+  "model": "structured_60.onnx",
+  "mean_auroc": 0.81,
+  "mean_opt_f1": 0.4522,
+  "thresholds": {
+    "No Finding": 0.36,
+    "Enlarged Cardiomediastinum": 0.1,
+    "Cardiomegaly": 0.1,
+    "Lung Opacity": 0.36,
+    "Lung Lesion": 0.5,
+    "Edema": 0.46,
+    "Consolidation": 0.1,
+    "Pneumonia": 0.12,
+    "Atelectasis": 0.28,
+    "Pneumothorax": 0.12,
+    "Pleural Effusion": 0.48,
+    "Pleural Other": 0.5,
+    "Fracture": 0.5,
+    "Support Devices": 0.38
+  }
+}
