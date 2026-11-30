@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CheXpert Edge-AI Klinik Karar Destek Paneli</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 24px; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+    }
+    header h1 { font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; }
+    header h1 span { color: var(--accent); }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      background: var(--card); border: 1px solid var(--border); padding: 6px 12px;
+      border-radius: 999px; font-size: 0.8rem; color: var(--muted);
+    }
+    .badge strong { color: var(--text); }
+    .grid { display: grid; grid-template-columns: 380px 1fr; gap: 24px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+    }
+    .card h2 { font-size: 1rem; margin-bottom: 16px; color: #e5e7eb; font-weight: 600; }
+    .dropzone {
+      border: 2px dashed #374151; border-radius: 12px; padding: 28px 16px; text-align: center;
+      cursor: pointer; transition: 0.2s; background: rgba(255,255,255,0.01);
+    }
+    .dropzone:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.04); }
+    .dropzone p { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+    .preview-box {
+      margin-top: 16px; display: grid; grid-template-columns: 1fr; gap: 12px;
+    }
+    .preview-box.dual { grid-template-columns: 1fr 1fr; }
+    .img-wrap {
+      background: #030712; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; text-align: center;
+    }
+    .img-wrap img { width: 100%; height: 220px; object-fit: contain; display: block; }
+    .img-wrap span { display: block; padding: 6px; font-size: 0.75rem; color: var(--muted); border-top: 1px solid var(--border); }
+    .controls { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; background: #0f172a; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    select, button {
+      width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    select { background: #0f172a; color: var(--text); }
+    button {
+      background: var(--accent); color: #030712; font-weight: 600; border: none; cursor: pointer;
+      transition: 0.2s; margin-top: 6px;
+    }
+    button:hover { background: var(--accent-hover); color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .metrics {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px;
+    }
+    @media (max-width: 600px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    .metric-box {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    .metric-box .label { font-size: 0.75rem; color: var(--muted); }
+    .metric-box .val { font-size: 1.15rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
+    .bars { display: flex; flex-direction: column; gap: 10px; }
+    .bar-item {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+    }
+    .bar-item.detected { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.06); }
+    .bar-item.healthy { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.08); }
+    .bar-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.86rem; margin-bottom: 6px; }
+    .pill {
+      font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+    }
+    .pill.pos { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .pill.healthy { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .pill.neg { background: rgba(156, 163, 175, 0.15); color: #9ca3af; }
+    .track { height: 7px; background: #1f2937; border-radius: 999px; overflow: hidden; position: relative; }
+    .fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.35s ease; }
+    .bar-item.detected .fill { background: var(--danger); }
+    .bar-item.healthy .fill { background: var(--success); }
+    .report-box {
+      margin-top: 18px; padding: 14px; border-radius: 10px; background: #0f172a;
+      border-left: 3px solid var(--accent); font-size: 0.88rem; line-height: 1.55; white-space: pre-line;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>CheXpert <span>Edge-AI</span> Radyoloji Analiz Paneli</h1>
+      <div class="badges">
+        <div class="badge">Model: <strong id="hdr-model">Yükleniyor...</strong></div>
+        <div class="badge">Motor: <strong id="hdr-provider">-</strong></div>
+        <div class="badge"><a href="/docs" style="color:var(--accent);text-decoration:none;">Swagger API Docs ↗</a></div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Akciğer Röntgeni Yükle</h2>
+        <div class="dropzone" onclick="document.getElementById('file-input').click()">
+          <strong>Görsel Seçmek İçin Tıklayın</strong>
+          <p>PNG veya JPG formatında göğüs röntgeni</p>
+          <input type="file" id="file-input" accept="image/*" hidden />
+        </div>
+
+        <div class="preview-box" id="preview-box" style="display:none;">
+          <div class="img-wrap">
+            <img id="orig-img" alt="Orijinal Röntgen" />
+            <span>Orijinal Röntgen</span>
+          </div>
+          <div class="img-wrap" id="cam-wrap" style="display:none;">
+            <img id="cam-img" alt="Grad-CAM" />
+            <span id="cam-label">Grad-CAM Odak Haritası</span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="toggle-row">
+            <span>Grad-CAM Isı Haritası Üret</span>
+            <input type="checkbox" id="chk-gradcam" />
+          </div>
+          <select id="disease-select">
+            <option value="">Grad-CAM Hedefi: Otomatik (En Yüksek Risk)</option>
+            <option value="Cardiomegaly">Cardiomegaly</option>
+            <option value="Edema">Edema</option>
+            <option value="Consolidation">Consolidation</option>
+            <option value="Atelectasis">Atelectasis</option>
+            <option value="Pleural Effusion">Pleural Effusion</option>
+            <option value="Pneumothorax">Pneumothorax</option>
+            <option value="Pneumonia">Pneumonia</option>
+            <option value="Lung Opacity">Lung Opacity</option>
+            <option value="Support Devices">Support Devices</option>
+          </select>
+          <div class="toggle-row">
+            <span>Yerel LLM Klinik Ön Özet</span>
+            <input type="checkbox" id="chk-report" />
+          </div>
+          <button id="run-btn" disabled>Analizi Başlat</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Çıkarım Performansı ve 14 Patoloji Olasılıkları</h2>
+        <div class="metrics">
+          <div class="metric-box"><div class="label">Ön İşleme</div><div class="val" id="m-pre">- ms</div></div>
+          <div class="metric-box"><div class="label">ONNX Çıkarım</div><div class="val" id="m-inf">- ms</div></div>
+          <div class="metric-box"><div class="label">Son İşleme</div><div class="val" id="m-post">- ms</div></div>
+          <div class="metric-box"><div class="label">Toplam Sunucu</div><div class="val" id="m-tot">- ms</div></div>
+        </div>
+
+        <div class="report-box" id="report-box"></div>
+        <div class="bars" id="bars-container">
+          <p style="color:var(--muted);font-size:0.9rem;">Sonuçları görmek için sol taraftan bir röntgen görseli yükleyip analizi başlatın.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedFile = null;
+
+    fetch('/health').then(r => r.json()).then(d => {
+      document.getElementById('hdr-model').textContent = d.model;
+      document.getElementById('hdr-provider').textContent = d.provider;
+    });
+
+    document.getElementById('file-input').addEventListener('change', (e) => {
+      selectedFile = e.target.files[0];
+      if (!selectedFile) return;
+      document.getElementById('orig-img').src = URL.createObjectURL(selectedFile);
+      document.getElementById('preview-box').style.display = 'grid';
+      document.getElementById('preview-box').classList.remove('dual');
+      document.getElementById('cam-wrap').style.display = 'none';
+      document.getElementById('run-btn').disabled = false;
+    });
+
+    document.getElementById('run-btn').addEventListener('click', async () => {
+      if (!selectedFile) return;
+      const btn = document.getElementById('run-btn');
+      btn.disabled = true;
+      btn.textContent = 'Analiz Ediliyor...';
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+
+      const params = new URLSearchParams({
+        include_gradcam: document.getElementById('chk-gradcam').checked,
+        generate_report: document.getElementById('chk-report').checked,
+      });
+      const targetDisease = document.getElementById('disease-select').value;
+      if (targetDisease) params.append('target_disease', targetDisease);
+
+      try {
+        const res = await fetch(`/predict?${params.toString()}`, { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Sunucu hatası');
+
+        document.getElementById('m-pre').textContent = `${data.timing_ms.preprocess_ms} ms`;
+        document.getElementById('m-inf').textContent = `${data.timing_ms.inference_ms} ms`;
+        document.getElementById('m-post').textContent = `${data.timing_ms.postprocess_ms} ms`;
+        document.getElementById('m-tot').textContent = `${data.timing_ms.total_server_ms} ms`;
+
+        if (data.gradcam_image) {
+          document.getElementById('cam-img').src = data.gradcam_image;
+          document.getElementById('cam-label').textContent = `Grad-CAM: ${data.focus_disease_gradcam}`;
+          document.getElementById('cam-wrap').style.display = 'block';
+          document.getElementById('preview-box').classList.add('dual');
+        } else {
+          document.getElementById('cam-wrap').style.display = 'none';
+          document.getElementById('preview-box').classList.remove('dual');
+        }
+
+        const reportBox = document.getElementById('report-box');
+        if (data.clinical_report) {
+          reportBox.style.display = 'block';
+          reportBox.textContent = data.clinical_report.status === 'ok'
+            ? `Klinik Ön Değerlendirme (${data.clinical_report.model} - ${data.clinical_report.latency_ms} ms):\n\n${data.clinical_report.summary}`
+            : `LLM Servisi Ulaşılamıyor: ${data.clinical_report.error}`;
+        } else {
+          reportBox.style.display = 'none';
+        }
+
+        const entries = Object.entries(data.predictions).sort((a, b) => b[1].probability - a[1].probability);
+        const barsHtml = entries.map(([name, info]) => {
+          const isNormal = name === 'No Finding';
+          const itemClass = info.detected ? (isNormal ? 'healthy' : 'detected') : '';
+          const pillClass = info.detected ? (isNormal ? 'healthy' : 'pos') : 'neg';
+          return `
+            <div class="bar-item ${itemClass}">
+              <div class="bar-top">
+                <strong>${name}</strong>
+                <span>
+                  %${info.percentage.toFixed(1)} <small style="color:var(--muted)">(Eşik: %${(info.threshold * 100).toFixed(0)})</small>
+                  <span class="pill ${pillClass}">${info.detected ? 'POZİTİF' : 'NEGATİF'}</span>
+                </span>
+              </div>
+              <div class="track"><div class="fill" style="width:${Math.min(100, info.percentage)}%"></div></div>
+            </div>
+          `;
+        }).join('');
+        document.getElementById('bars-container').innerHTML = barsHtml;
+      } catch (err) {
+        alert('Hata: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Analizi Başlat';
+      }
+    });
+  </script>
+</body>
+</html>
