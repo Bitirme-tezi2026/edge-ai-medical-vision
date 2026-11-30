@@ -19,7 +19,7 @@ def run_e2e_benchmark(
     api_url: str,
     data_root: str,
     tag: str,
-    warmup_runs: int = 5,
+    warmup_runs: int = 10,
     max_images: int = 0,
     include_gradcam: bool = False,
     generate_report: bool = False,
@@ -158,7 +158,7 @@ if __name__ == "__main__":
     parser.add_argument("--url", default="http://127.0.0.1:8000", help="FastAPI server base URL")
     parser.add_argument("--data-root", default="", help="CheXpert dataset directory")
     parser.add_argument("--tag", default="local_rtx3080", help="Scenario label for output CSVs")
-    parser.add_argument("--warmup", type=int, default=5, help="Number of warm-up requests")
+    parser.add_argument("--warmup", type=int, default=10, help="Number of warm-up requests")
     parser.add_argument("--max-images", type=int, default=0, help="Limit number of images (0 = all 234)")
     parser.add_argument("--gradcam", action="store_true", help="Enable Grad-CAM generation")
     parser.add_argument("--report", action="store_true", help="Enable local LLM clinical summary")
