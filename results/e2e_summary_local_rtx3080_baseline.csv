@@ -1,0 +1,2 @@
+tag,model,provider,num_requests,include_gradcam,generate_report,client_e2e_mean_ms,client_e2e_p50_ms,client_e2e_p95_ms,network_mean_ms,network_p50_ms,server_total_mean_ms,server_total_p50_ms,inference_mean_ms,inference_p50_ms,llm_mean_ms,effective_throughput_rps
+local_rtx3080_baseline,baseline_densenet121.onnx,CUDAExecutionProvider,234,False,False,16.07,15.54,18.73,2.59,2.58,13.48,12.96,11.23,10.73,0.0,62.23
