@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 from torchvision import transforms
 
 from src.dataset import CheXpertDataset, CHEXPERT_14_CLASSES
+from src.thermal import report_throttled, wait_for_cooldown
 
 
 def get_eval_dataloader(csv_path: str, root_dir: str) -> DataLoader:
@@ -137,9 +138,11 @@ def main():
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"Validation CSV not found: {csv_path}")
 
-    onnx_files = sorted(glob.glob(os.path.join(args.weights_dir, "*.onnx")))
+    onnx_files = glob.glob(os.path.join(args.weights_dir, "*.onnx"))
     if not onnx_files:
         raise FileNotFoundError(f"No .onnx files found in {args.weights_dir}")
+    # Run smallest models first (thermal fairness on Raspberry Pi); ties broken by name
+    onnx_files.sort(key=lambda p: (os.path.getsize(p), os.path.basename(p)))
 
     providers = select_providers(args.device)
     print(f"Hardware Tag : {args.tag}")
@@ -159,12 +162,16 @@ def main():
     print("-" * len(header))
 
     for onnx_path in onnx_files:
+        wait_for_cooldown(os.path.basename(onnx_path))
         row = benchmark_model(onnx_path, images_list, all_targets, providers)
         results.append(row)
         print(
             f"{row['model']:<28} | {row['size_mb']:>8.2f} | {row['mean_auroc']:>7.4f} | {row['mean_opt_f1']:>7.4f} | "
             f"{row['p50_ms']:>8.2f} | {row['p95_ms']:>8.2f} | {row['fps']:>6.1f} | {row['process_ram_mb']:>8.1f}"
         )
+
+    # Keep CSV row order by model name, matching previously committed result files
+    results.sort(key=lambda r: r["model"])
 
     os.makedirs("results", exist_ok=True)
     out_csv = os.path.join("results", f"offline_benchmark_{args.tag}.csv")
@@ -174,6 +181,7 @@ def main():
         writer.writerows(results)
 
     print(f"\nSaved full benchmark table to {out_csv}")
+    report_throttled()
 
 
 if __name__ == "__main__":

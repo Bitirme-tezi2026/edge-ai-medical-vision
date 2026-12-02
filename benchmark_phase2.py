@@ -8,6 +8,8 @@ import onnxruntime as ort
 import pandas as pd
 from PIL import Image
 
+from src.thermal import report_throttled, wait_for_cooldown
+
 
 def resolve_data_root(user_root: str) -> str:
     if user_root and os.path.exists(user_root):
@@ -75,6 +77,8 @@ def run_phase2_benchmark(model_path: str, data_root: str, tag: str, warmup_runs:
     print(f"Model           : {os.path.basename(resolved_model)} ({active_provider})")
     print(f"Senaryo Etiketi : {tag}")
     print(f"Görüntü Sayısı  : {len(image_paths)} (Warm-up: {warmup_runs})")
+
+    wait_for_cooldown(os.path.basename(resolved_model))
 
     for i in range(min(warmup_runs, len(image_paths))):
         x = preprocess_image(image_paths[i])
@@ -144,6 +148,7 @@ def run_phase2_benchmark(model_path: str, data_root: str, tag: str, warmup_runs:
     for k, v in summary_row.items():
         print(f"{k:<24}: {v}")
     print("=" * 68)
+    report_throttled()
 
 
 if __name__ == "__main__":

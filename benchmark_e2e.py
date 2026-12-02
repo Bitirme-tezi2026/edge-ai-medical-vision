@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 import requests
 
+from src.thermal import report_throttled, wait_for_cooldown
+
 
 def resolve_data_root(user_root: str) -> str:
     if user_root and os.path.exists(user_root):
@@ -58,6 +60,8 @@ def run_e2e_benchmark(
         "include_gradcam": str(include_gradcam).lower(),
         "generate_report": str(generate_report).lower(),
     }
+
+    wait_for_cooldown(str(health_info.get("model")))
 
     print(f"\n{warmup_runs} adet ısınma (warm-up) isteği gönderiliyor...")
     for i in range(min(warmup_runs, len(image_paths))):
@@ -151,6 +155,7 @@ def run_e2e_benchmark(
     print("=" * 72)
     print(f"Detaylı kayıtlar : {detail_csv}")
     print(f"Özet tablo       : {summary_csv}")
+    report_throttled()
 
 
 if __name__ == "__main__":

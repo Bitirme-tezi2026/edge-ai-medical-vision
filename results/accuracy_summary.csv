@@ -1,0 +1,8 @@
+model,size_mb,mean_auroc,delta_auroc,chexpert5_mean_auroc,mean_opt_f1
+baseline_densenet121.onnx,26.98,0.8393,0.0,0.8802,0.4597
+structured_20.onnx,17.08,0.8157,-0.0236,0.8847,0.4497
+structured_40.onnx,9.8,0.7877,-0.0516,0.8765,0.4412
+structured_60.onnx,4.4,0.81,-0.0293,0.8846,0.4522
+unstructured_20.onnx,26.98,0.8144,-0.025,0.8653,0.4315
+unstructured_40.onnx,26.98,0.8411,0.0018,0.8583,0.4481
+unstructured_60.onnx,26.98,0.8101,-0.0292,0.8657,0.4496
