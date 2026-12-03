@@ -92,7 +92,7 @@ def generate_clinical_summary(
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.2,
-        "max_tokens": 300,
+        "max_tokens": 2500,
     }).encode("utf-8")
 
     headers = {"Content-Type": "application/json"}
