@@ -1,4 +1,4 @@
-import base64
+﻿import base64
 import io
 import json
 import os
@@ -41,7 +41,7 @@ def load_thresholds(json_path: str) -> dict[str, float]:
 
 def create_ort_session(onnx_path: str) -> ort.InferenceSession:
     if not os.path.exists(onnx_path):
-        raise FileNotFoundError(f"ONNX model dosyası bulunamadı: {onnx_path}")
+        raise FileNotFoundError(f"ONNX model dosyasÄ± bulunamadÄ±: {onnx_path}")
     if hasattr(ort, "preload_dlls"):
         ort.preload_dlls()
     available = ort.get_available_providers()
@@ -59,22 +59,22 @@ def preprocess_image(pil_img: Image.Image) -> np.ndarray:
 
 def generate_clinical_summary(detected_findings: list[dict], top_findings: list[dict]) -> dict:
     findings_text = ", ".join(
-        [f"{item['class']} (olasılık: %{item['percentage']}, eşik: {item['threshold']})" for item in detected_findings]
-    ) or "Eşik değerini aşan belirgin patolojik bulgu saptanmadı."
+        [f"{item['class']} (olasÄ±lÄ±k: %{item['percentage']}, eÅŸik: {item['threshold']})" for item in detected_findings]
+    ) or "EÅŸik deÄŸerini aÅŸan belirgin patolojik bulgu saptanmadÄ±."
 
     top_text = ", ".join([f"{item['class']} (%{item['percentage']})" for item in top_findings[:3]])
     prompt = (
-        "Sen bir radyoloji klinik karar destek asistanısın. Aşağıdaki akciğer röntgeni yapay zeka "
-        "çıktılarını değerlendirerek hekim için 3 maddelik kısa, nesnel ve Türkçe klinik ön özet hazırla. "
-        "Kesin tanı koyma, bulguların klinik korelasyon gerektirdiğini belirt.\n\n"
-        f"Eşik Üstü Bulgular: {findings_text}\n"
-        f"En Yüksek Olasılıklı İlk 3 Sınıf: {top_text}"
+        "Sen bir radyoloji klinik karar destek asistanÄ±sÄ±n. AÅŸaÄŸÄ±daki akciÄŸer rÃ¶ntgeni yapay zeka "
+        "Ã§Ä±ktÄ±larÄ±nÄ± deÄŸerlendirerek hekim iÃ§in 3 maddelik kÄ±sa, nesnel ve TÃ¼rkÃ§e klinik Ã¶n Ã¶zet hazÄ±rla. "
+        "Kesin tanÄ± koyma, bulgularÄ±n klinik korelasyon gerektirdiÄŸini belirt.\n\n"
+        f"EÅŸik ÃœstÃ¼ Bulgular: {findings_text}\n"
+        f"En YÃ¼ksek OlasÄ±lÄ±klÄ± Ä°lk 3 SÄ±nÄ±f: {top_text}"
     )
 
     payload = json.dumps({
         "model": LLM_MODEL_NAME,
         "messages": [
-            {"role": "system", "content": "Kısa, teknik ve Türkçe klinik özet üreten yardımcı asistansın."},
+            {"role": "system", "content": "KÄ±sa, teknik ve TÃ¼rkÃ§e klinik Ã¶zet Ã¼reten yardÄ±mcÄ± asistansÄ±n."},
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.2,
@@ -94,7 +94,7 @@ def generate_clinical_summary(detected_findings: list[dict], top_findings: list[
         return {"status": "unavailable", "latency_ms": round(llm_ms, 2), "error": str(exc)}
 
 
-# ----------------- LAZY GRAD-CAM (OPSİYONEL) ----------------- #
+# ----------------- LAZY GRAD-CAM (OPSÄ°YONEL) ----------------- #
 
 _gradcam_state = {"loaded": False, "model": None, "hook": None, "device": None}
 
@@ -116,8 +116,10 @@ def generate_gradcam_optional(pil_img: Image.Image, target_class_idx: int, alpha
 
         hook_data = {"activations": None, "gradients": None}
         target_layer = pt_model.densenet.features.norm5
-        target_layer.register_forward_hook(lambda m, i, o: hook_data.update({"activations": o}))
-        target_layer.register_full_backward_hook(lambda m, gi, go: hook_data.update({"gradients": go[0]}))
+        def _fh(m, i, o):
+            hook_data["activations"] = o
+            o.register_hook(lambda g: hook_data.update({"gradients": g}))
+        target_layer.register_forward_hook(_fh)
 
         _gradcam_state.update({"loaded": True, "model": pt_model, "hook": hook_data, "device": device})
 
@@ -161,7 +163,7 @@ OPTIMAL_THRESHOLDS = load_thresholds(THRESHOLDS_PATH)
 
 app = FastAPI(
     title="CheXpert Edge-AI & DGX Spark Clinical Inference API",
-    description="ONNX Runtime tabanlı 14 sınıflı akciğer röntgeni patoloji tespiti ve yerel LLM raporlama servisi.",
+    description="ONNX Runtime tabanlÄ± 14 sÄ±nÄ±flÄ± akciÄŸer rÃ¶ntgeni patoloji tespiti ve yerel LLM raporlama servisi.",
     version="2.0.0",
 )
 
@@ -202,11 +204,11 @@ def health_check():
 async def predict_xray(
     file: UploadFile = File(...),
     target_disease: Optional[str] = Query(default=None),
-    include_gradcam: bool = Query(default=False, description="Grad-CAM ısı haritası üret (ek gecikme ekler)"),
-    generate_report: bool = Query(default=False, description="DGX Spark yerel LLM ile klinik özet üret"),
+    include_gradcam: bool = Query(default=False, description="Grad-CAM Ä±sÄ± haritasÄ± Ã¼ret (ek gecikme ekler)"),
+    generate_report: bool = Query(default=False, description="DGX Spark yerel LLM ile klinik Ã¶zet Ã¼ret"),
 ):
     if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Lütfen geçerli bir görsel yükleyin.")
+        raise HTTPException(status_code=400, detail="LÃ¼tfen geÃ§erli bir gÃ¶rsel yÃ¼kleyin.")
 
     try:
         t_start = time.perf_counter()
@@ -268,4 +270,4 @@ async def predict_xray(
         return response_payload
 
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"İşlem hatası: {str(exc)}")
+        raise HTTPException(status_code=500, detail=f"Ä°ÅŸlem hatasÄ±: {str(exc)}")
