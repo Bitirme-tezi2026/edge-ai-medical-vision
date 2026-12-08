@@ -25,3 +25,7 @@ checkpoints/
 *.onnx
 *.tflite
 *.h5
+
+CLAUDE.md
+THESIS_CONTEXT.md
+.mcp.json

@@ -1,0 +1,2 @@
+tag,model,provider,num_requests,include_gradcam,generate_report,client_e2e_mean_ms,client_e2e_p50_ms,client_e2e_p95_ms,network_mean_ms,network_p50_ms,server_total_mean_ms,server_total_p50_ms,inference_mean_ms,inference_p50_ms,llm_mean_ms,effective_throughput_rps
+dgxspark_e2e_structured40,structured_40.onnx,CUDAExecutionProvider,234,False,False,5.06,5.02,5.22,0.77,0.74,4.29,4.27,3.18,3.15,0.0,197.63

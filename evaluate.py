@@ -1,86 +1,105 @@
+import argparse
+import json
 import os
-import torch
 import numpy as np
+import onnxruntime as ort
+import torch
+from sklearn.metrics import f1_score, roc_auc_score
 from torch.utils.data import DataLoader
 from torchvision import transforms
-from sklearn.metrics import roc_auc_score, f1_score
 
-# train.py içindeki modüllerin birebir aynısı
+from src.dataset import CHEXPERT_14_CLASSES, CheXpertDataset
 from src.model import CheXpertDenseNet121
-from src.dataset import CheXpertDataset, CHEXPERT_14_CLASSES
 
 
-def evaluate():
-    # 1. Donanım ve Yollar
+def resolve_data_root(user_root: str) -> str:
+    if user_root and os.path.exists(user_root):
+        return user_root
+    if os.path.exists(r"E:\Kaggle-VeriSeti-Tez"):
+        return r"E:\Kaggle-VeriSeti-Tez"
+    return "data"
+
+
+def predict_onnx(onnx_path: str, val_loader: DataLoader) -> tuple[np.ndarray, np.ndarray]:
+    if hasattr(ort, "preload_dlls"):
+        ort.preload_dlls()
+    available = ort.get_available_providers()
+    providers = ["CUDAExecutionProvider", "CPUExecutionProvider"] if "CUDAExecutionProvider" in available else ["CPUExecutionProvider"]
+    print(f"ONNX Runtime Providers: {providers}")
+
+    session = ort.InferenceSession(onnx_path, providers=providers)
+    input_name = session.get_inputs()[0].name
+
+    all_probs = []
+    all_targets = []
+    for images, targets in val_loader:
+        for i in range(images.shape[0]):
+            img_np = images[i : i + 1].numpy().astype(np.float32)
+            logits = session.run(None, {input_name: img_np})[0]
+            probs = 1.0 / (1.0 + np.exp(-logits))
+            all_probs.append(probs)
+        all_targets.append(targets.numpy())
+
+    return np.vstack(all_probs), np.vstack(all_targets)
+
+
+def predict_pth(pth_path: str, val_loader: DataLoader) -> tuple[np.ndarray, np.ndarray]:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Kullanılan Cihaz: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'}")
-
-    VALID_CSV = r"E:\Kaggle-VeriSeti-Tez\valid.csv"
-    ROOT_DIR = r"E:\Kaggle-VeriSeti-Tez"
-    CHECKPOINT_PATH = os.path.join("checkpoints", "best_densenet121.pth")
-    BATCH_SIZE = 32
-    NUM_WORKERS = 4
-
-    # 2. Doğrulama Dönüşümü (train.py ile aynı)
-    val_transform = transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-    ])
-
-    # 3. Veri Yükleyici (DataLoader)
-    print("Doğrulama veri seti yükleniyor...")
-    val_dataset = CheXpertDataset(VALID_CSV, ROOT_DIR, transform=val_transform)
-    val_loader = DataLoader(
-        val_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False,
-        num_workers=NUM_WORKERS,
-        pin_memory=True
-    )
-
-    # 4. Model Kurulumu ve Ağırlıkların Yüklenmesi
-    print("Model kuruluyor ve ağırlıklar yükleniyor...")
-    if not os.path.exists(CHECKPOINT_PATH):
-        raise FileNotFoundError(f"Model dosyası bulunamadı: {CHECKPOINT_PATH}")
+    print(f"PyTorch Device: {device}")
 
     model = CheXpertDenseNet121(num_classes=14, pretrained=False).to(device)
-    model.load_state_dict(torch.load(CHECKPOINT_PATH, map_location=device, weights_only=True))
+    model.load_state_dict(torch.load(pth_path, map_location=device, weights_only=True))
     model.eval()
 
-    all_targets = []
     all_probs = []
-
-    # 5. Çıkarım (Inference) Döngüsü
-    print("Tahminler toplanıyor...")
+    all_targets = []
     with torch.no_grad():
         for images, targets in val_loader:
             images = images.to(device, non_blocking=True)
-
-            with torch.amp.autocast(device_type="cuda", dtype=torch.float16):
-                outputs = model(images)
-                probs = torch.sigmoid(outputs)
-
+            outputs = model(images)
+            probs = torch.sigmoid(outputs)
             all_probs.append(probs.cpu().numpy())
             all_targets.append(targets.numpy())
 
-    all_probs = np.vstack(all_probs)
-    all_targets = np.vstack(all_targets)
+    return np.vstack(all_probs), np.vstack(all_targets)
 
-    # 6. AUROC ve Optimal Eşikli F1-Score Hesabı
+
+def evaluate(model_path: str, data_root: str, output_json: str):
+    resolved_root = resolve_data_root(data_root)
+    valid_csv = os.path.join(resolved_root, "valid.csv")
+    if not os.path.exists(valid_csv):
+        raise FileNotFoundError(f"valid.csv bulunamadı: {valid_csv}")
+    if not os.path.exists(model_path):
+        raise FileNotFoundError(f"Model dosyası bulunamadı: {model_path}")
+
+    val_transform = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+    ])
+
+    val_dataset = CheXpertDataset(valid_csv, resolved_root, transform=val_transform)
+    val_loader = DataLoader(val_dataset, batch_size=32, shuffle=False, num_workers=0)
+
+    print(f"Model değerlendiriliyor: {model_path}")
+    if model_path.endswith(".onnx"):
+        all_probs, all_targets = predict_onnx(model_path, val_loader)
+    else:
+        all_probs, all_targets = predict_pth(model_path, val_loader)
+
     print("\n" + "=" * 80)
     print(f"{'Hastalık Sınıfı':<28} | {'AUROC':<10} | {'En İyi Eşik':<12} | {'Optimal F1':<10}")
     print("=" * 80)
 
     auc_list = []
     best_f1_list = []
-    thresholds_to_test = np.arange(0.1, 0.9, 0.02)  # 0.10'dan 0.90'a kadar tara
+    optimal_thresholds = {}
+    thresholds_to_test = np.arange(0.10, 0.90, 0.02)
 
     for i, class_name in enumerate(CHEXPERT_14_CLASSES):
         y_true = all_targets[:, i]
         y_pred_prob = all_probs[:, i]
 
-        # AUROC Hesabı
         if len(np.unique(y_true)) > 1:
             auc = roc_auc_score(y_true, y_pred_prob)
             auc_list.append(auc)
@@ -88,26 +107,43 @@ def evaluate():
         else:
             auc_str = "Tanımsız*"
 
-        # En iyi F1 skorunu veren eşiği bulma
         best_f1 = 0.0
-        best_th = 0.5
+        best_th = 0.50
         for th in thresholds_to_test:
             y_pred_bin = (y_pred_prob >= th).astype(int)
             f1 = f1_score(y_true, y_pred_bin, zero_division=0)
             if f1 > best_f1:
                 best_f1 = f1
-                best_th = th
+                best_th = float(round(th, 2))
 
         best_f1_list.append(best_f1)
+        optimal_thresholds[class_name] = best_th
         print(f"{class_name:<28} | {auc_str:<10} | {best_th:<12.2f} | {best_f1:<10.4f}")
 
-    mean_auc = np.mean(auc_list) if auc_list else 0.0
-    mean_f1 = np.mean(best_f1_list)
+    mean_auc = float(np.mean(auc_list)) if auc_list else 0.0
+    mean_f1 = float(np.mean(best_f1_list))
 
     print("=" * 80)
     print(f"{'Ortalama (Mean)':<28} | {mean_auc:<10.4f} | {'-':<12} | {mean_f1:<10.4f}")
     print("=" * 80)
 
+    os.makedirs(os.path.dirname(output_json), exist_ok=True)
+    payload = {
+        "model": os.path.basename(model_path),
+        "mean_auroc": round(mean_auc, 4),
+        "mean_opt_f1": round(mean_f1, 4),
+        "thresholds": optimal_thresholds,
+    }
+    with open(output_json, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+
+    print(f"\nEşik değerleri kaydedildi: {output_json}")
+
 
 if __name__ == "__main__":
-    evaluate()
+    parser = argparse.ArgumentParser(description="Evaluate CheXpert model and export optimal F1 thresholds")
+    parser.add_argument("--model-path", default="weights/structured_60.onnx", help="Path to .onnx or .pth model")
+    parser.add_argument("--data-root", default="", help="CheXpert dataset directory")
+    parser.add_argument("--output-json", default="results/thresholds.json", help="Output JSON file path")
+    args = parser.parse_args()
+    evaluate(args.model_path, args.data_root, args.output_json)

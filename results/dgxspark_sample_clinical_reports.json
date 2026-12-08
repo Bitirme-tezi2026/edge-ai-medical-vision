@@ -1,0 +1,342 @@
+[
+  {
+    "image": "data/CheXpert-v1.0-small/valid/patient64541/study1/view1_frontal.jpg",
+    "result": {
+      "model": "structured_60.onnx",
+      "provider": "CUDAExecutionProvider",
+      "detected_findings": [
+        {
+          "class": "Atelectasis",
+          "probability": 0.3918,
+          "percentage": 39.18,
+          "threshold": 0.28,
+          "detected": true
+        }
+      ],
+      "predictions": {
+        "No Finding": {
+          "probability": 0.0911,
+          "percentage": 9.11,
+          "threshold": 0.36,
+          "detected": false
+        },
+        "Enlarged Cardiomediastinum": {
+          "probability": 0.0414,
+          "percentage": 4.14,
+          "threshold": 0.1,
+          "detected": false
+        },
+        "Cardiomegaly": {
+          "probability": 0.0679,
+          "percentage": 6.79,
+          "threshold": 0.1,
+          "detected": false
+        },
+        "Lung Opacity": {
+          "probability": 0.2909,
+          "percentage": 29.09,
+          "threshold": 0.36,
+          "detected": false
+        },
+        "Lung Lesion": {
+          "probability": 0.0369,
+          "percentage": 3.69,
+          "threshold": 0.5,
+          "detected": false
+        },
+        "Edema": {
+          "probability": 0.1642,
+          "percentage": 16.42,
+          "threshold": 0.46,
+          "detected": false
+        },
+        "Consolidation": {
+          "probability": 0.0308,
+          "percentage": 3.08,
+          "threshold": 0.1,
+          "detected": false
+        },
+        "Pneumonia": {
+          "probability": 0.022,
+          "percentage": 2.2,
+          "threshold": 0.12,
+          "detected": false
+        },
+        "Atelectasis": {
+          "probability": 0.3918,
+          "percentage": 39.18,
+          "threshold": 0.28,
+          "detected": true
+        },
+        "Pneumothorax": {
+          "probability": 0.0652,
+          "percentage": 6.52,
+          "threshold": 0.12,
+          "detected": false
+        },
+        "Pleural Effusion": {
+          "probability": 0.1028,
+          "percentage": 10.28,
+          "threshold": 0.48,
+          "detected": false
+        },
+        "Pleural Other": {
+          "probability": 0.0122,
+          "percentage": 1.22,
+          "threshold": 0.5,
+          "detected": false
+        },
+        "Fracture": {
+          "probability": 0.0806,
+          "percentage": 8.06,
+          "threshold": 0.5,
+          "detected": false
+        },
+        "Support Devices": {
+          "probability": 0.114,
+          "percentage": 11.4,
+          "threshold": 0.38,
+          "detected": false
+        }
+      },
+      "timing_ms": {
+        "preprocess_ms": 2.16,
+        "inference_ms": 6.94,
+        "postprocess_ms": 0.07,
+        "total_server_ms": 9.17
+      },
+      "focus_disease_gradcam": "Atelectasis",
+      "gradcam_region": "sol hemitoraks (radyolojik sol), orta zon (hiler) (yüksek aktivasyon alanı: %1.2)",
+      "clinical_report": {
+        "status": "ok",
+        "model": "qwen3.5:9b",
+        "latency_ms": 56257.26,
+        "summary": "**1) Bulgular**\nDerin öğrenme modeli (DenseNet-121) analizi sonucunda, belirlenen eşik değerinin (0.28) üzerinde kalan tek pozitif bulgu **\"Atelectasis\" (Akciğer Kollapsı)** olarak tespit edilmiştir. Tespit edilen olasılık değeri %39.18'dir. En yüksek 5 olasılık sıralamasında Lung Opacity (%29.09), Edema (%16.42) ve diğerleri eşik değerinin altında kalmıştır.\n\n**2) Grad-CAM Anatomik Korelasyon**\nModelin dikkatini çeken Grad-CAM aktivasyonu, **radyolojik sol hemitoraksın orta bölgesi ve hiler yapılar** etrafında yoğunlaşmıştır (yüksek aktivasyon alanı: %1.2). Bu görsel odaklanma, tespit edilen atelektazis bulgusunun anatomik olarak sol akciğerin orta/hiyal segmentlerinde yer alabileceğini doğrulamaktadır.\n\n**3) Klinik Yorum ve Öneri**\nMevcut veriler ışığında, hastada sol hemitoraks orta zonunda atelektazis şüphesi bulunmaktadır. Bu bulgu, post-operatif durumlar, bronşial obstrüksiyon veya pnömoni sonrası süreçlerle ilişkili olabilir. Yapay zeka destekli analiz eşik değerini geçse de olasılık oranı %40 seviyesinde olduğu için kesin tanıyı klinik korelasyon ve radyolojik görüntü incelemesi ile doğrulamanız önerilir. Hastanın semptomatik durumu (öksürük, dispne) ve öyküsü değerlendirilmelidir."
+      }
+    }
+  },
+  {
+    "image": "data/CheXpert-v1.0-small/valid/patient64542/study1/view1_frontal.jpg",
+    "result": {
+      "model": "structured_60.onnx",
+      "provider": "CUDAExecutionProvider",
+      "detected_findings": [],
+      "predictions": {
+        "No Finding": {
+          "probability": 0.7032,
+          "percentage": 70.32,
+          "threshold": 0.36,
+          "detected": true
+        },
+        "Enlarged Cardiomediastinum": {
+          "probability": 0.029,
+          "percentage": 2.9,
+          "threshold": 0.1,
+          "detected": false
+        },
+        "Cardiomegaly": {
+          "probability": 0.014,
+          "percentage": 1.4,
+          "threshold": 0.1,
+          "detected": false
+        },
+        "Lung Opacity": {
+          "probability": 0.0422,
+          "percentage": 4.22,
+          "threshold": 0.36,
+          "detected": false
+        },
+        "Lung Lesion": {
+          "probability": 0.0273,
+          "percentage": 2.73,
+          "threshold": 0.5,
+          "detected": false
+        },
+        "Edema": {
+          "probability": 0.0043,
+          "percentage": 0.43,
+          "threshold": 0.46,
+          "detected": false
+        },
+        "Consolidation": {
+          "probability": 0.0082,
+          "percentage": 0.82,
+          "threshold": 0.1,
+          "detected": false
+        },
+        "Pneumonia": {
+          "probability": 0.0121,
+          "percentage": 1.21,
+          "threshold": 0.12,
+          "detected": false
+        },
+        "Atelectasis": {
+          "probability": 0.0364,
+          "percentage": 3.64,
+          "threshold": 0.28,
+          "detected": false
+        },
+        "Pneumothorax": {
+          "probability": 0.0137,
+          "percentage": 1.37,
+          "threshold": 0.12,
+          "detected": false
+        },
+        "Pleural Effusion": {
+          "probability": 0.0339,
+          "percentage": 3.39,
+          "threshold": 0.48,
+          "detected": false
+        },
+        "Pleural Other": {
+          "probability": 0.006,
+          "percentage": 0.6,
+          "threshold": 0.5,
+          "detected": false
+        },
+        "Fracture": {
+          "probability": 0.0286,
+          "percentage": 2.86,
+          "threshold": 0.5,
+          "detected": false
+        },
+        "Support Devices": {
+          "probability": 0.1519,
+          "percentage": 15.19,
+          "threshold": 0.38,
+          "detected": false
+        }
+      },
+      "timing_ms": {
+        "preprocess_ms": 2.05,
+        "inference_ms": 6.85,
+        "postprocess_ms": 0.06,
+        "total_server_ms": 8.96
+      },
+      "focus_disease_gradcam": "Support Devices",
+      "gradcam_region": "sol hemitoraks (radyolojik sol), orta zon (hiler) (yüksek aktivasyon alanı: %11.3)",
+      "clinical_report": {
+        "status": "ok",
+        "model": "qwen3.5:9b",
+        "latency_ms": 55631.27,
+        "summary": "**Radyolojik Yapay Zeka Karar Destek Raporu**\n\n**1. Bulgular**\nYapılan derin öğrenme (DenseNet-121) analizi sonucunda, görüntüde klinik açıdan önemli patolojik değişiklik tespit edilmemiştir. Modelin en yüksek olasılıkla verdiği tahmin **\"No Finding\" (%70.32)** olarak kaydedilmiştir. Eşik değer üzeri pozitif bulgular listesi boş olup, raporlanacak aktif patoloji (Lung Opacity, Atelectasis vb.) bulunmamaktadır. İkinci sıradaki tespit olan \"Support Devices\" (%15.19), görüntüdeki teknik cihaz varlığını yansıtmaktadır.\n\n**2. Grad-CAM Anatomik Korelasyon**\nGrad-CAM (Gradient-weighted Class Activation Mapping) haritalama analizi, modelin dikkatinin patolojik alanlar yerine **tıbbi destek cihazları** üzerine yoğunlaştığını göstermektedir.\n*   **Odaklanan Sınıf:** Support Devices\n*   **Anatomik Bölge:** Sol hemitoraks (radyolojik sol), orta zon (hiler)\n*   **Aktivasyon Alanı:** %11.3\nBu aktivasyon, modelin görüntüdeki cihaz yerleşimlerini veya hiler bölgedeki teknik artefaktları algıladığını doğrulamaktadır; bu alanlarda patolojik yoğunluk beklenmemektedir.\n\n**3. Klinik Yorum ve Öneri**\nGörüntüde belirgin akciğer hastalığı, enfeksiyon veya sıvı birikimi gibi patolojik bulgular tespit edilmemiştir. Analiz sonuçları, görüntünün radyolojik açıdan **normal** kabul edilebileceğini desteklemektedir.\n\n*   **Öneri:** Raporun klinik bağlamda değerlendirilmesi sırasında hastanın yoğun bakım veya takip cihazı (ECG elektrotları, kateter vb.) kullanıp kullanmadığı göz önünde bulundurulmalıdır.\n*   **Sonuç:** Yapay zeka destekli ön değerlendirmeye göre patolojik bir durum bulunmamaktadır; nihai tanı ve raporlama yetkisi radyologda kalmaktadır."
+      }
+    }
+  },
+  {
+    "image": "data/CheXpert-v1.0-small/valid/patient64543/study1/view1_frontal.jpg",
+    "result": {
+      "model": "structured_60.onnx",
+      "provider": "CUDAExecutionProvider",
+      "detected_findings": [
+        {
+          "class": "Lung Opacity",
+          "probability": 0.6089,
+          "percentage": 60.89,
+          "threshold": 0.36,
+          "detected": true
+        }
+      ],
+      "predictions": {
+        "No Finding": {
+          "probability": 0.0208,
+          "percentage": 2.08,
+          "threshold": 0.36,
+          "detected": false
+        },
+        "Enlarged Cardiomediastinum": {
+          "probability": 0.0947,
+          "percentage": 9.47,
+          "threshold": 0.1,
+          "detected": false
+        },
+        "Cardiomegaly": {
+          "probability": 0.0839,
+          "percentage": 8.39,
+          "threshold": 0.1,
+          "detected": false
+        },
+        "Lung Opacity": {
+          "probability": 0.6089,
+          "percentage": 60.89,
+          "threshold": 0.36,
+          "detected": true
+        },
+        "Lung Lesion": {
+          "probability": 0.1053,
+          "percentage": 10.53,
+          "threshold": 0.5,
+          "detected": false
+        },
+        "Edema": {
+          "probability": 0.1858,
+          "percentage": 18.58,
+          "threshold": 0.46,
+          "detected": false
+        },
+        "Consolidation": {
+          "probability": 0.0648,
+          "percentage": 6.48,
+          "threshold": 0.1,
+          "detected": false
+        },
+        "Pneumonia": {
+          "probability": 0.0382,
+          "percentage": 3.82,
+          "threshold": 0.12,
+          "detected": false
+        },
+        "Atelectasis": {
+          "probability": 0.1627,
+          "percentage": 16.27,
+          "threshold": 0.28,
+          "detected": false
+        },
+        "Pneumothorax": {
+          "probability": 0.0863,
+          "percentage": 8.63,
+          "threshold": 0.12,
+          "detected": false
+        },
+        "Pleural Effusion": {
+          "probability": 0.4471,
+          "percentage": 44.71,
+          "threshold": 0.48,
+          "detected": false
+        },
+        "Pleural Other": {
+          "probability": 0.092,
+          "percentage": 9.2,
+          "threshold": 0.5,
+          "detected": false
+        },
+        "Fracture": {
+          "probability": 0.1128,
+          "percentage": 11.28,
+          "threshold": 0.5,
+          "detected": false
+        },
+        "Support Devices": {
+          "probability": 0.2186,
+          "percentage": 21.86,
+          "threshold": 0.38,
+          "detected": false
+        }
+      },
+      "timing_ms": {
+        "preprocess_ms": 2.25,
+        "inference_ms": 6.61,
+        "postprocess_ms": 0.06,
+        "total_server_ms": 8.92
+      },
+      "focus_disease_gradcam": "Lung Opacity",
+      "gradcam_region": "sağ hemitoraks (radyolojik sağ), orta zon (hiler) (yüksek aktivasyon alanı: %15.0)",
+      "clinical_report": {
+        "status": "ok",
+        "model": "qwen3.5:9b",
+        "latency_ms": 61766.38,
+        "summary": "**Radyolojik Yapay Zeka Destekli Ön Değerlendirme Raporu**\n\n**1) Bulgular**\nYapay zeka destekli analiz (DenseNet-121 modeli) sonucunda, tanımlanan eşik değerinin (0.36) üzerinde kalan tek pozitif tespit **Akciğer Opakitesi** olarak kaydedilmiştir. Modelin bu bulgu için hesapladığı olasılık değeri %60.89 seviyesindedir. Diğer potansiyel bulgular (Pleural Effusion, Edema, Atelectasis vb.) model tarafından değerlendirilmiş olsa da, belirlenen eşik değerlerinin altında kalmış olup pozitif olarak raporlanmamıştır.\n\n**2) Grad-CAM Anatomik Korelasyon**\nGrad-CAM (Gradient-weighted Class Activation Mapping) haritalama analizi, modelin dikkatini yoğunlaştırdığı anatomik bölgeyi ortaya koymaktadır. Analiz sonuçlarına göre, **Akciğer Opakitesi** sınıfının en yüksek aktivasyon alanı **sağ hemitoraksın orta zonunda (hiler bölge)** lokalize edilmiştir. Bu bölgedeki piksel aktivasyon oranı %15.0 olarak ölçülmüş olup, opakitenin bu spesifik anatomik konumda yoğunlaştığını doğrulamaktadır.\n\n**3) Klinik Yorum ve Öneri**\nRaporlanan Akciğer Opakitesi bulgusu, hiler bölgeye yakın lokalizasyonu nedeniyle pnömoni, nodüler lezyon veya lenfadenopati gibi patolojileri ayırt etme ihtiyacını gündeme getirmektedir. Yapay zeka destekli analiz, bu alanın dikkatle incelenmesi gerektiğini işaret etmektedir.\n\n**Öneriler:**\n*   **Klinik Korelasyon:** Bulguların hastanın semptomları (öksürük, ateş, nefes darlığı) ve laboratuvar bulguları ile değerlendirilmesi önerilir.\n*   **Görsel Kontrol:** Grad-CAM haritası gösterilen sağ hemitoraks hiler bölgesi, radyolog tarafından manuel olarak detaylı incelenmelidir.\n*   **Takip:** Belirsizlik devam ederse veya klinik şüphe varsa, hastanın durumuna göre toraks BT (Multiplanar Rekonstrüksiyon) ile daha detaylı anatomik karakterizasyon yapılması faydalı olabilir.\n\n*Not: Bu rapor yapay zeka destekli bir karar destek aracıdır ve nihai tanıyı hekimin klinik muayenesi ve görüntüleme verileri doğrultusunda vereceği sonuca dayanmalıdır.*"
+      }
+    }
+  }
+]
