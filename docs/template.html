@@ -232,7 +232,7 @@
     <div id="bridgeBody" class="mt-4 grid md:grid-cols-2 gap-5 text-sm"></div>
     <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">
       ⚠️ <strong>Ölçüm notu:</strong> <code class="font-mono">api/api.py</code> içindeki <code class="font-mono">timing_ms.total_server_ms</code> zamanlayıcısı Grad-CAM çalışmadan <em>önce</em> durur.
-      Bu nedenle istemci tarafında ölçülen ek süre; Grad-CAM hesaplamasını (PyTorch ileri+geri geçiş), PNG/Base64 kodlamasını ve aktarımı <em>birlikte</em> içerir.
+      Bu nedenle istemci tarafında ölçülen ek süre; Grad-CAM hesaplamasını (PyTorch ileri+geri geçiş), JPEG/Base64 kodlamasını ve aktarımı <em>birlikte</em> içerir.
       Bu bileşenler ayrı ayrı ölçülmemiştir; metin köprüsü Grad-CAM hesaplamasını ortadan kaldırmaz, yalnızca görüntü yükünü kaldırır ve LLM'in uzamsal belirsizliğini azaltmayı amaçlar.
     </p>
   </div>
@@ -390,7 +390,7 @@
   <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
     <h3 class="font-semibold">Tüm Faz 3 senaryoları</h3>
     <table class="mt-3 w-full text-sm num" id="p3Table"></table>
-    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">“İstemci − sunucu” = istemci E2E − sunucu toplamı; Grad-CAM açıkken Grad-CAM hesaplaması + PNG/Base64 kodlama + aktarımı, LLM açıkken LLM üretim süresini de içerir. Masaüstü CPU için Faz 3 ölçümü yapılmamıştır; LLM senaryosu yalnızca DGX Spark'ta (30 istek) ölçülmüştür.</p>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">“İstemci − sunucu” = istemci E2E − sunucu toplamı; Grad-CAM açıkken Grad-CAM hesaplaması + JPEG/Base64 kodlama + aktarımı, LLM açıkken LLM üretim süresini de içerir. Masaüstü CPU için Faz 3 ölçümü yapılmamıştır; LLM senaryosu yalnızca DGX Spark'ta (30 istek) ölçülmüştür.</p>
   </div>
 </section>
 
@@ -596,11 +596,11 @@ function renderBridge() {
   const b64 = state.bridge === 'b64';
   const left = b64 ? `
     <div class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-900/10 p-4">
-      <div class="font-semibold">🖼️ Base64 PNG ısı haritası yanıtı</div>
+      <div class="font-semibold">🖼️ Base64 JPEG ısı haritası yanıtı</div>
       <ul class="mt-2 list-disc pl-5 space-y-1">
-        <li>Sunucu ısı haritasını PNG'ye çevirir, Base64 ile kodlar ve JSON yanıtına gömer; istemci bunu çözüp çizer.</li>
+        <li>Sunucu ısı haritasını röntgenle bindirip JPEG olarak sıkıştırır (<span class="font-mono text-xs">cv2.imencode('.jpg')</span>), Base64 ile kodlar ve JSON yanıtına gömer; istemci bunu çözüp çizer.</li>
         <li>Ölçüm (DGX Spark, structured_60): istemci E2E <strong class="num">${fmt(std.client_e2e_mean_ms)} → ${fmt(gc.client_e2e_mean_ms)} ms</strong> (<strong class="num">+${fmt(dClient)} ms</strong>, ~${fmt(gc.client_e2e_mean_ms / std.client_e2e_mean_ms, 1)}×).</li>
-        <li>Bu fark Grad-CAM hesaplaması + PNG/Base64 kodlama + aktarımın toplamıdır.</li>
+        <li>Bu fark Grad-CAM hesaplaması + JPEG/Base64 kodlama + aktarımın toplamıdır.</li>
         <li>Görüntü bir LLM'e doğrudan verilemez. Metin LLM'i konumu tahmin etmek zorunda kalırsa anatomik halüsinasyon riski doğar.</li>
       </ul>
     </div>` : `
@@ -608,14 +608,28 @@ function renderBridge() {
       <div class="font-semibold">📝 Uzamsal-metin köprüsü</div>
       <ul class="mt-2 list-disc pl-5 space-y-1">
         <li>Isı haritası sunucuda kalır; yalnızca ~100 baytlık zon metni döner: <span class="font-mono text-xs">“${esc(DATA.cases[0].result.gradcam_region)}”</span></li>
-        <li>PNG kodlama, Base64 şişmesi (~%33) ve görüntü aktarımı yükü ortadan kalkar.</li>
+        <li>JPEG kodlama, Base64 şişmesi (~%33) ve görüntü aktarımı yükü ortadan kalkar.</li>
         <li>LLM konumu tahmin etmez, ölçülmüş konumu metin olarak alır. Amaç uzamsal halüsinasyon riskini azaltmaktır (nicel olarak ölçülmedi).</li>
         <li>Grad-CAM hesaplaması yine yapılır; bu nedenle +${fmt(dClient)} ms'nin tamamı değil, yalnızca kodlama + aktarım payı kazanılır (ayrı ölçülmedi).</li>
       </ul>
     </div>`;
-  const right = `
+  const zoneBytes = DATA.cases.map(c => new TextEncoder().encode(c.result.gradcam_region).length);
+  const devRows = ['dgxspark', 'rtx3080', 'rpi4'].map(d => {
+    const a = p3(d, 'structured_60.onnx', false, false), g = p3(d, 'structured_60.onnx', true, false);
+    return `<tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[d])}"></span>${DEV_LABEL[d]}</td><td class="text-right">${fmt(a.client_e2e_mean_ms)}</td><td class="text-right">${fmt(g.client_e2e_mean_ms)}</td><td class="text-right font-semibold">+${fmt(g.client_e2e_mean_ms - a.client_e2e_mean_ms)}</td></tr>`;
+  }).join('');
+  const devSrc = ['dgxspark', 'rtx3080', 'rpi4'].flatMap(d => [p3(d, 'structured_60.onnx', false, false).source, p3(d, 'structured_60.onnx', true, false).source]).map(f => 'results/' + f).join(', ');
+  const item = (n, title, before, after) => `
+        <li class="rounded-lg border border-slate-200 dark:border-ink-800 p-3">
+          <div class="text-xs font-semibold text-sky-600 dark:text-sky-400">${n}. ${title}</div>
+          <div class="mt-1.5 grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
+            <div class="text-slate-600 dark:text-slate-400">${before}</div><div class="text-slate-400" aria-hidden="true">→</div><div class="font-medium">${after}</div>
+          </div>
+        </li>`;
+  const right = b64 ? `
     <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4">
-      <div class="font-semibold">Ölçülen değerler (DGX Spark · structured_60 · ort. 234 istek)</div>
+      <div class="font-semibold">Ölçülen Değerler — Base64 JPEG Modu (DGX Spark · structured_60)</div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Ortalama, ${gc.num_requests} istek · Kaynak: results/${std.source}, results/${gc.source}</p>
       <table class="mt-2 w-full text-sm num">
         <thead class="text-left text-slate-500 dark:text-slate-400"><tr><th class="py-1">Metrik</th><th class="text-right">Standart</th><th class="text-right">Grad-CAM</th><th class="text-right">Fark</th></tr></thead>
         <tbody>
@@ -625,6 +639,21 @@ function renderBridge() {
         </tbody>
       </table>
       <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Sunucu tarafındaki +${fmt(dSrv)} ms, Grad-CAM'i içermez (zamanlayıcı Grad-CAM'den önce durur); ölçüm gürültüsü düzeyindedir.</p>
+    </div>` : `
+    <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4">
+      <div class="font-semibold">Mimari ve Veri Yükü Kazanımı</div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Üç Faz 3 donanımında (DGX Spark, RTX 3080, Raspberry Pi 4) aynı API kodu çalışır; aşağıdaki farklar donanımdan bağımsızdır.</p>
+      <ol class="mt-3 space-y-2">
+        ${item(1, 'Ağ Yanıt Yükü (Payload)', 'Base64 kodlu JPEG ısı haritası görüntüsü (onlarca KB)', `~100 bayt yapılandırılmış JSON zon metni <span class="text-xs text-slate-500 dark:text-slate-400 num">(3 örnek vakada ${Math.min(...zoneBytes)}–${Math.max(...zoneBytes)} bayt, UTF-8)</span>`)}
+        ${item(2, 'Kaldırılan İşlemler', 'Isı haritası bindirme, JPEG sıkıştırma, Base64 kodlama (sunucu) ve çözme (istemci)', 'Tamamen devre dışı; yalnızca Grad-CAM matris hesabı kalır <span class="text-xs text-slate-500 dark:text-slate-400">(izole süresi ayrı bir CSV olarak ölçülmedi)</span>')}
+        ${item(3, 'LLM Uzamsal Bağlamı', 'Görsel olmadan konum tahmini (halüsinasyon riski)', 'Eşik (≥ 0,6) üzeri deterministik anatomik bölge etiketi')}
+      </ol>
+      <div class="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">Bağlam: Grad-CAM modunun ölçülen toplam ek yükü (structured_60, istemci E2E, ms)</div>
+      <table class="mt-1 w-full text-sm num">
+        <thead class="text-left text-slate-500 dark:text-slate-400"><tr><th class="py-1">Donanım</th><th class="text-right">Standart</th><th class="text-right">Grad-CAM</th><th class="text-right">Fark</th></tr></thead>
+        <tbody>${devRows}</tbody>
+      </table>
+      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Fark; Grad-CAM hesabı + JPEG/Base64 kodlama + aktarımın toplamıdır ve metin köprüsünün kazancı için yalnızca bir <em>üst sınırdır</em>. Grad-CAM hesabı köprüde de yapıldığından kazanç bu farkın bir kısmıdır; bileşenlerin payı ayrıca ölçülmemiştir. Kaynak: ${devSrc}</p>
     </div>`;
   document.getElementById('bridgeBody').innerHTML = left + right;
 }
@@ -866,7 +895,7 @@ function renderP3() {
     type: 'bar',
     data: { labels: rows.map(scenarioName), datasets: [
       { label: 'Sunucu hesaplama (total_server_ms)', data: rows.map(r => r.server_total_mean_ms), backgroundColor: css('--s1') },
-      { label: 'İstemci − sunucu (ağ / HTTP; Grad-CAM açıkken + Grad-CAM + PNG/Base64)', data: rows.map(r => r.network_mean_ms), backgroundColor: css('--s2') }
+      { label: 'İstemci − sunucu (ağ / HTTP; Grad-CAM açıkken + Grad-CAM + JPEG/Base64)', data: rows.map(r => r.network_mean_ms), backgroundColor: css('--s2') }
     ].map(ds => ({ ...ds, borderColor: css('--surface'), borderWidth: { right: 2 }, borderSkipped: false, maxBarThickness: 26 })) },
     options: {
       indexAxis: 'y',
@@ -883,7 +912,7 @@ function renderP3() {
     <div class="font-bold">🔍 Temel bulgu · Grad-CAM maliyeti nerede? (${DEV_LABEL[d]}, structured_60)</div>
     <div class="mt-3 grid grid-cols-2 gap-3 num">
       <div class="rounded-lg bg-white/70 dark:bg-ink-900 p-3"><div class="text-xs text-slate-500 dark:text-slate-400">Sunucu <span class="font-mono">total_server_ms</span></div><div class="text-lg font-bold">${fmt(std.server_total_mean_ms)} → ${fmt(gc.server_total_mean_ms)}</div><div class="text-xs">${gc.server_total_mean_ms - std.server_total_mean_ms >= 0 ? '+' : ''}${fmt(gc.server_total_mean_ms - std.server_total_mean_ms)} ms · Grad-CAM <strong>dahil değil</strong></div></div>
-      <div class="rounded-lg bg-white/70 dark:bg-ink-900 p-3"><div class="text-xs text-slate-500 dark:text-slate-400">İstemci E2E</div><div class="text-lg font-bold">${fmt(std.client_e2e_mean_ms)} → ${fmt(gc.client_e2e_mean_ms)}</div><div class="text-xs">+${fmt(gc.client_e2e_mean_ms - std.client_e2e_mean_ms)} ms · Grad-CAM + PNG/Base64 + aktarım</div></div>
+      <div class="rounded-lg bg-white/70 dark:bg-ink-900 p-3"><div class="text-xs text-slate-500 dark:text-slate-400">İstemci E2E</div><div class="text-lg font-bold">${fmt(std.client_e2e_mean_ms)} → ${fmt(gc.client_e2e_mean_ms)}</div><div class="text-xs">+${fmt(gc.client_e2e_mean_ms - std.client_e2e_mean_ms)} ms · Grad-CAM + JPEG/Base64 + aktarım</div></div>
     </div>
     <p class="mt-3">Sunucu zamanlayıcısı Grad-CAM'den önce durduğu için sunucu süresindeki küçük değişim Grad-CAM'i yansıtmaz. Gerçek maliyet istemci tarafında görülür.
     ${d === 'rpi4' ? `Raspberry Pi 4'te “istemci − sunucu” süresi ${fmt(std.network_mean_ms)} ms'den ${fmt(gc.network_mean_ms)} ms'ye çıkar: PyTorch Grad-CAM (ileri + geri geçiş) CPU'da çalışır. Bu, maliyetin ağdan değil hesaplamadan geldiğini doğrular.` : ''}
