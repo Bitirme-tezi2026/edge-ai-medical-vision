@@ -48,7 +48,16 @@ order_model = ["baseline_densenet121.onnx", "structured_20.onnx", "structured_40
 p2 = []
 for f in glob.glob(os.path.join(RES, "phase2_summary_*.csv")):
     for r in read(f):
-        r["device"] = device_of(r["tag"]); r["source"] = os.path.basename(f); p2.append(r)
+        r["device"] = device_of(r["tag"]); r["source"] = os.path.basename(f)
+        # Per-image details: median/max of io_preprocess, to expose outliers hidden by the mean.
+        det = read(f.replace("phase2_summary_", "phase2_details_"))
+        io = sorted(x["io_preprocess_ms"] for x in det)
+        n_io = len(io)
+        r["details_n"] = n_io
+        r["details_io_p50_ms"] = round(io[n_io // 2] if n_io % 2 else (io[n_io // 2 - 1] + io[n_io // 2]) / 2, 2)
+        r["details_io_max_ms"] = io[-1]
+        r["details_io_gt15_count"] = sum(1 for x in io if x > 15)
+        p2.append(r)
 p2.sort(key=lambda r: (order_dev.index(r["device"]), order_model.index(r["model"])))
 data["phase2"] = p2
 

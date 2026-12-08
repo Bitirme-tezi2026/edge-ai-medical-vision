@@ -52,6 +52,15 @@ for kind, key in (("phase2_summary_*.csv", "phase2"), ("e2e_summary_*.csv", "pha
             e = next(x for x in D[key] if x["tag"] == r["tag"])
             for k, v in r.items():
                 cmp(f"{key} {r['tag']} {k}", e[k], v)
+# derived per-image statistics (phase2 details)
+import statistics
+for r2 in D["phase2"]:
+    det = rows(os.path.join(RES, r2["source"].replace("phase2_summary_", "phase2_details_")))
+    io = [float(x["io_preprocess_ms"]) for x in det]
+    cmp(f"p2det {r2['tag']} n", r2["details_n"], str(len(io)))
+    cmp(f"p2det {r2['tag']} p50", r2["details_io_p50_ms"], str(round(statistics.median(io), 2)))
+    cmp(f"p2det {r2['tag']} max", r2["details_io_max_ms"], str(max(io)))
+    cmp(f"p2det {r2['tag']} gt15", r2["details_io_gt15_count"], str(sum(1 for x in io if x > 15)))
 assert D["thresholds"] == json.load(open(os.path.join(RES, "thresholds.json"), encoding="utf-8"))
 assert D["cases"] == json.load(open(os.path.join(RES, "dgxspark_sample_clinical_reports.json"), encoding="utf-8"))
 # headline numbers quoted in hard-coded prose
