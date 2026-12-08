@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CheXpert-EdgeAI — Tez Bulguları Paneli</title>
+<meta name="description" content="CheXpert-EdgeAI: Uç bilişim tabanlı, açıklanabilir (XAI) ve çevrimdışı LLM destekli klinik karar destek sistemi — tez bulguları." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<script>
+  // Tema: localStorage > varsayılan koyu
+  (function () {
+    var t = localStorage.getItem('cx-theme');
+    if (t === 'light') document.documentElement.classList.remove('dark');
+    else document.documentElement.classList.add('dark');
+  })();
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        fontFamily: { sans: ['Inter', 'system-ui', 'Segoe UI', 'sans-serif'], mono: ['JetBrains Mono', 'ui-monospace', 'monospace'] },
+        colors: { ink: { 950: '#0b1120', 900: '#111827', 800: '#1f2937' }, accent: { DEFAULT: '#38bdf8', dark: '#0284c7' } }
+      }
+    }
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --surface: #ffffff; --surface-2: #f8fafc; --grid: #e5e7eb; --text: #0f172a; --text-2: #475569;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --neutral: #94a3b8;
+    --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d;
+  }
+  html.dark {
+    --surface: #111827; --surface-2: #0b1120; --grid: #1f2937; --text: #f3f4f6; --text-2: #9ca3af;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --neutral: #64748b;
+  }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  @media (max-width: 1023px) { html { scroll-padding-top: 112px; } }
+  body { font-feature-settings: "tnum" 1; }
+  .num { font-variant-numeric: tabular-nums; }
+  .card { background: var(--surface); }
+  .seg-btn[aria-pressed="true"] { background: #0284c7; color: #fff; border-color: #0284c7; }
+  html.dark .seg-btn[aria-pressed="true"] { background: #38bdf8; color: #030712; border-color: #38bdf8; }
+  .chart-box { position: relative; width: 100%; }
+  th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+  th.sortable:hover { color: #0284c7; }
+  html.dark th.sortable:hover { color: #38bdf8; }
+  th.sortable[aria-sort="ascending"]::after { content: " ▲"; font-size: .65em; }
+  th.sortable[aria-sort="descending"]::after { content: " ▼"; font-size: .65em; }
+  .step-card[aria-pressed="true"] { outline: 2px solid #38bdf8; outline-offset: 2px; }
+  .report h4 { font-weight: 700; margin: 1rem 0 .35rem; color: var(--text); }
+  .report p { margin: .35rem 0; line-height: 1.65; }
+  .report ul { list-style: disc; padding-left: 1.25rem; margin: .35rem 0; }
+  .report li { margin: .2rem 0; line-height: 1.6; }
+  .report strong { color: var(--text); }
+  .prob-track { background: var(--grid); }
+  .swatch { display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:middle; }
+  @media print { nav, .no-print { display: none !important; } }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-ink-950 dark:text-slate-100 font-sans antialiased">
+
+<!-- ============ NAV ============ -->
+<nav class="sticky top-0 z-40 backdrop-blur bg-white/80 dark:bg-ink-950/80 border-b border-slate-200 dark:border-ink-800">
+  <div class="max-w-7xl mx-auto px-4 h-14 flex items-center gap-4">
+    <a href="#hero" class="font-bold tracking-tight whitespace-nowrap">CheXpert<span class="text-sky-600 dark:text-sky-400">-EdgeAI</span></a>
+    <div class="hidden lg:flex gap-1 text-sm text-slate-600 dark:text-slate-400 overflow-x-auto">
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yontem">Yöntem</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#mimari">Mimari</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1 · Budama</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım & Pareto</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Klinik Vakalar</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
+    </div>
+    <button id="themeBtn" class="ml-auto no-print text-sm px-3 py-1.5 rounded-lg border border-slate-300 dark:border-ink-800 hover:bg-slate-100 dark:hover:bg-ink-800" aria-label="Açık/koyu tema değiştir">
+      <span class="dark:hidden">🌙 Koyu tema</span><span class="hidden dark:inline">☀️ Açık tema</span>
+    </button>
+  </div>
+  <div class="lg:hidden border-t border-slate-200 dark:border-ink-800 no-print">
+    <div class="max-w-7xl mx-auto px-2 py-1.5 flex gap-1 overflow-x-auto whitespace-nowrap text-sm text-slate-600 dark:text-slate-400" aria-label="Bölümler">
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yontem">Yöntem</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#mimari">Mimari</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Vakalar</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
+    </div>
+  </div>
+</nav>
+
+<main class="max-w-7xl mx-auto px-4 pb-20">
+
+<!-- ============ 1. HERO ============ -->
+<section id="hero" class="pt-12 pb-10">
+  <p class="text-xs font-semibold uppercase tracking-widest text-sky-600 dark:text-sky-400">Bitirme Tezi · Bulgular Paneli</p>
+  <h1 class="mt-3 text-3xl md:text-5xl font-extrabold tracking-tight leading-tight">CheXpert-EdgeAI</h1>
+  <p class="mt-3 text-lg md:text-2xl font-medium text-slate-700 dark:text-slate-300 max-w-4xl leading-snug">
+    Uç Bilişim Tabanlı, Açıklanabilir (XAI) ve Çevrimdışı LLM Destekli Klinik Karar Destek Sistemi
+  </p>
+  <p class="mt-4 text-slate-600 dark:text-slate-400 max-w-3xl">
+    14 CheXpert göğüs röntgeni bulgusunu sınıflandıran DenseNet-121 modeli budanmış, ONNX'e aktarılmış ve
+    dört farklı donanımda üç fazlı bir gecikme protokolüyle ölçülmüştür. Sunum katmanı FastAPI, Grad-CAM tabanlı
+    anatomik bölge çıkarımı ve kurum içi (on-premise) yerel LLM ile Türkçe radyoloji ön raporu üretir.
+    Bu sayfadaki tüm sayılar doğrudan <code class="font-mono text-sm">results/</code> klasöründeki CSV ve JSON dosyalarından alınmıştır.
+  </p>
+  <div id="kpis" class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+</section>
+
+<!-- ============ YÖNTEM, VERİ SETİ VE TEST ORTAMI ============ -->
+<section id="yontem" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Veri Seti, Yöntem ve Test Ortamı</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Deney düzeneğinin özeti. Değerler depo içindeki kaynak koddan (<code class="font-mono text-sm">train.py</code>, <code class="font-mono text-sm">src/optimize.py</code>, <code class="font-mono text-sm">evaluate*.py</code>, <code class="font-mono text-sm">src/dataset.py</code>) alınmıştır.</p>
+
+  <div class="mt-5 grid md:grid-cols-2 xl:grid-cols-4 gap-4 text-sm">
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Veri seti</div>
+      <ul class="mt-2 space-y-1.5 text-slate-600 dark:text-slate-300 leading-relaxed">
+        <li><strong>CheXpert-v1.0-small</strong>, 14 sınıflı çok etiketli sınıflandırma</li>
+        <li>Doğrulama kümesi: <strong class="num" id="valN"></strong> görüntü; tüm doğruluk metrikleri ve gecikme ölçümleri bu görüntüler üzerinde alınmıştır</li>
+        <li>Etiket politikası: NaN → 0; belirsiz (−1) etiketler <strong>Atelektazi</strong> ve <strong>Ödem</strong> için 1 (U-Ones), diğer 12 sınıf için 0 (U-Zeros)</li>
+        <li>Girdi: 224×224 RGB, ImageNet ortalama/std normalizasyonu, NCHW</li>
+      </ul>
+    </div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Model ve eğitim</div>
+      <ul class="mt-2 space-y-1.5 text-slate-600 dark:text-slate-300 leading-relaxed">
+        <li>DenseNet-121 (ImageNet ön eğitimli), 14 çıkış logiti</li>
+        <li><code class="font-mono text-xs">BCEWithLogitsLoss</code>, AdamW (lr = 1e-4, weight decay = 1e-2)</li>
+        <li>ReduceLROnPlateau (faktör 0,1, sabır 1), karma hassasiyet (AMP, float16)</li>
+        <li>10 epoch, batch = 32; artırma: yatay çevirme, ±7° döndürme</li>
+        <li>En iyi ağırlık: en düşük doğrulama kaybı</li>
+      </ul>
+    </div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Budama ve dışa aktarım</div>
+      <ul class="mt-2 space-y-1.5 text-slate-600 dark:text-slate-300 leading-relaxed">
+        <li><strong>Yapısal olmayan:</strong> tüm Conv2d katmanlarında L1 büyüklük budaması (<code class="font-mono text-xs">prune.l1_unstructured</code>); tensör boyutları değişmez</li>
+        <li><strong>Yapısal:</strong> torch-pruning <code class="font-mono text-xs">MagnitudePruner</code>, <code class="font-mono text-xs">MagnitudeImportance(p=1)</code>, sınıflandırıcı katmanı hariç; kanallar fiziksel olarak kaldırılır</li>
+        <li>Oranlar: %20 / %40 / %60; her model 2 epoch ince ayar (AdamW, lr = 1e-4)</li>
+        <li>ONNX: opset 17, <code class="font-mono text-xs">dynamo=False</code>, dinamik batch ekseni</li>
+      </ul>
+    </div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Değerlendirme ve ölçüm protokolü</div>
+      <ul class="mt-2 space-y-1.5 text-slate-600 dark:text-slate-300 leading-relaxed">
+        <li><strong>Ort. AUROC:</strong> tanımlı 13 sınıfın ortalaması (Kırık sınıfında pozitif örnek yok)</li>
+        <li><strong>Optimal F1:</strong> her sınıf için eşik 0,10–0,88 aralığında 0,02 adımla taranır; <em>14 sınıfın</em> ortalaması (Kırık için F1 = 0 dahil)</li>
+        <li><strong>F1@0,5:</strong> sabit 0,5 eşiğiyle karşılaştırma ölçütü</li>
+        <li>Gecikme: batch = 1, ısınma turları sonrası; Raspberry Pi 4'te her modelden önce CPU &lt; 60 °C beklenir</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="mt-4 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-5 text-sm leading-relaxed">
+    <div class="font-bold">⚠️ Metodolojik sınırlılık: ayrı bir test kümesi yok</div>
+    <p class="mt-2">Doğrulama kümesi üç amaçla birlikte kullanılmıştır: (1) en iyi ağırlığın seçimi (en düşük doğrulama kaybı), (2) öğrenme oranı planlaması (ReduceLROnPlateau) ve (3) sınıf bazlı Optimal-F1 eşiklerinin seçimi. Metrikler de aynı küme üzerinde raporlandığından <strong>Optimal F1 değerleri iyimserdir</strong>; AUROC da daha az ölçüde etkilenir. Makale aşaması için eşiklerin ayrı bir kalibrasyon bölmesinde seçilmesi ve sonuçların bağımsız bir test kümesinde raporlanması önerilir.</p>
+  </div>
+
+  <h3 class="mt-8 font-semibold text-lg">Test donanımı</h3>
+  <div class="mt-3 grid md:grid-cols-3 gap-4 text-sm">
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="flex items-center gap-2"><span class="swatch" style="background:var(--s2)"></span><span class="swatch" style="background:var(--s3)"></span><span class="font-semibold">Masaüstü test makinesi</span></div>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Masaüstü CPU ve RTX 3080 ölçümlerinin tamamı</p>
+      <ul class="mt-3 space-y-1 text-slate-600 dark:text-slate-300">
+        <li><span class="text-slate-500 dark:text-slate-400">CPU:</span> AMD Ryzen 9 3900X (12 çekirdek, 4,2 GHz)</li>
+        <li><span class="text-slate-500 dark:text-slate-400">RAM:</span> 32 GB DDR4-3200 CL16</li>
+        <li><span class="text-slate-500 dark:text-slate-400">GPU:</span> NVIDIA GeForce RTX 3080</li>
+        <li><span class="text-slate-500 dark:text-slate-400">ONNX Runtime EP:</span> <span class="font-mono text-xs" id="epDesk"></span></li>
+      </ul>
+    </div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="flex items-center gap-2"><span class="swatch" style="background:var(--s1)"></span><span class="font-semibold">Uç cihaz</span></div>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Başsız (headless), SSH üzerinden</p>
+      <ul class="mt-3 space-y-1 text-slate-600 dark:text-slate-300">
+        <li><span class="text-slate-500 dark:text-slate-400">Platform:</span> Raspberry Pi 4 Model B</li>
+        <li><span class="text-slate-500 dark:text-slate-400">RAM:</span> 2 GB</li>
+        <li><span class="text-slate-500 dark:text-slate-400">ONNX Runtime EP:</span> <span class="font-mono text-xs" id="epRpi"></span></li>
+      </ul>
+    </div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="flex items-center gap-2"><span class="swatch" style="background:var(--s4)"></span><span class="font-semibold">Sunucu / iş istasyonu</span></div>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Okul sunucusu; benchmark ve çevrimdışı LLM</p>
+      <ul class="mt-3 space-y-1 text-slate-600 dark:text-slate-300">
+        <li><span class="text-slate-500 dark:text-slate-400">Platform:</span> NVIDIA DGX Spark (GB10)</li>
+        <li><span class="text-slate-500 dark:text-slate-400">ONNX Runtime EP:</span> <span class="font-mono text-xs" id="epDgx"></span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. MİMARİ ============ -->
+<section id="mimari" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Uçtan Uca Sistem Mimarisi</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Bir röntgen görüntüsünün klinik rapora dönüşme süreci üç aşamadan oluşur. Ayrıntıları görmek için bir adıma tıklayın.</p>
+
+  <div class="mt-6 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-3" role="group" aria-label="İşlem hattı adımları">
+    <button class="step-card text-left card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 hover:border-sky-400 transition" data-step="0" aria-pressed="true">
+      <div class="text-xs font-semibold text-sky-600 dark:text-sky-400">ADIM 1 · Uç Çıkarım</div>
+      <div class="mt-1 font-bold text-lg">ONNX Runtime Çıkarımı</div>
+      <div class="mt-2 text-sm text-slate-600 dark:text-slate-400">structured_60.onnx · 14 logit → sigmoid → sınıf bazlı Optimal-F1 eşikleri</div>
+    </button>
+    <div class="hidden md:flex items-center text-3xl text-slate-400" aria-hidden="true">→</div>
+    <button class="step-card text-left card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 hover:border-sky-400 transition" data-step="1" aria-pressed="false">
+      <div class="text-xs font-semibold text-sky-600 dark:text-sky-400">ADIM 2 · XAI Köprüsü</div>
+      <div class="mt-1 font-bold text-lg">Grad-CAM Uzamsal-Metin Köprüsü</div>
+      <div class="mt-2 text-sm text-slate-600 dark:text-slate-400"><code class="font-mono text-xs">register_forward_hook</code> · aktivasyon ≥ 0.6 → anatomik zon metni</div>
+    </button>
+    <div class="hidden md:flex items-center text-3xl text-slate-400" aria-hidden="true">→</div>
+    <button class="step-card text-left card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 hover:border-sky-400 transition" data-step="2" aria-pressed="false">
+      <div class="text-xs font-semibold text-sky-600 dark:text-sky-400">ADIM 3 · Çevrimdışı LLM</div>
+      <div class="mt-1 font-bold text-lg">qwen3.5:9b Türkçe Rapor</div>
+      <div class="mt-2 text-sm text-slate-600 dark:text-slate-400">Bulgular + Grad-CAM bölgesi tek bir birleşik istemde (joint prompt) · veri kurum içinde kalır</div>
+    </button>
+  </div>
+  <div id="stepDetail" class="mt-4 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 text-sm leading-relaxed" aria-live="polite"></div>
+
+  <!-- Base64 vs Text Bridge -->
+  <div class="mt-8 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h3 class="font-bold text-lg">Neden Uzamsal-Metin Köprüsü?</h3>
+      <div class="inline-flex rounded-lg border border-slate-300 dark:border-ink-800 overflow-hidden text-sm no-print" role="group" aria-label="Karşılaştırma görünümü">
+        <button class="seg-btn px-3 py-1.5 border-r border-slate-300 dark:border-ink-800" data-bridge="b64" aria-pressed="true">Base64 ısı haritası</button>
+        <button class="seg-btn px-3 py-1.5" data-bridge="text" aria-pressed="false">Uzamsal-Metin Köprüsü</button>
+      </div>
+    </div>
+    <div id="bridgeBody" class="mt-4 grid md:grid-cols-2 gap-5 text-sm"></div>
+    <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">
+      ⚠️ <strong>Ölçüm notu:</strong> <code class="font-mono">api/api.py</code> içindeki <code class="font-mono">timing_ms.total_server_ms</code> zamanlayıcısı Grad-CAM çalışmadan <em>önce</em> durur.
+      Bu nedenle istemci tarafında ölçülen ek süre; Grad-CAM hesaplamasını (PyTorch ileri+geri geçiş), JPEG/Base64 kodlamasını ve aktarımı <em>birlikte</em> içerir.
+      Bu bileşenler ayrı ayrı ölçülmemiştir; metin köprüsü Grad-CAM hesaplamasını ortadan kaldırmaz, yalnızca görüntü yükünü kaldırır ve LLM'in uzamsal belirsizliğini azaltmayı amaçlar.
+    </p>
+  </div>
+</section>
+
+<!-- ============ 3. FAZ 1 ============ -->
+<section id="faz1" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Faz 1 · Model Budama: Doğruluk–Verimlilik Ödünleşimi</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Saf çıkarım gecikmesi (ön işleme ve ağ hariç, batch = 1, ısınma turları sonrası). Doğruluk metrikleri <code class="font-mono text-sm">accuracy_summary.csv</code>'den, gecikme metrikleri seçili donanımın <code class="font-mono text-sm">offline_benchmark_*.csv</code> dosyasından alınır.</p>
+
+  <div class="mt-5 flex flex-wrap items-center gap-3 no-print">
+    <span class="text-sm text-slate-500 dark:text-slate-400">Donanım:</span>
+    <div id="p1DevBtns" class="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-ink-800 overflow-hidden text-sm" role="group" aria-label="Faz 1 donanım seçici"></div>
+  </div>
+
+  <div class="mt-5 grid lg:grid-cols-2 gap-5">
+    <figure class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <figcaption class="font-semibold">Model dosya boyutu (MB)</figcaption>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Tüm donanımlarda aynı · Kaynak: results/accuracy_summary.csv</p>
+      <div class="chart-box mt-3 h-72"><canvas id="chSize" role="img" aria-label="Model dosya boyutu grafiği"></canvas></div>
+    </figure>
+    <figure class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <figcaption class="font-semibold">Saf çıkarım gecikmesi (ms) — <span id="p1DevName"></span></figcaption>
+      <p class="text-xs text-slate-500 dark:text-slate-400">p50 ve p95 · Kaynak: <span id="p1Src" class="font-mono"></span></p>
+      <div class="chart-box mt-3 h-72"><canvas id="chLat" role="img" aria-label="Çıkarım gecikmesi grafiği"></canvas></div>
+    </figure>
+  </div>
+
+  <div class="mt-5 grid md:grid-cols-2 gap-4">
+    <div class="rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-5 text-sm leading-relaxed">
+      <div class="font-bold">⚠️ Yapısal olmayan (unstructured) budama neden kazanç sağlamaz?</div>
+      <p class="mt-2">Yapısal olmayan budama ağırlıkları <em>sıfırlar</em> ancak tensör boyutlarını değiştirmez. Yoğun (dense) donanım ve ONNX Runtime seyrek matris hızlandırması kullanmadığından sıfırlar hâlâ depolanır ve çarpılır: dosya boyutu <strong id="unsSize"></strong> olarak kalır ve gecikme temel modelle aynı düzeydedir.</p>
+      <p class="mt-2" id="unsNote"></p>
+    </div>
+    <div class="rounded-2xl border border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-900/15 p-5 text-sm leading-relaxed">
+      <div class="font-bold">✅ Yapısal budama %60: gerçek sıkıştırma</div>
+      <p class="mt-2">Kanallar fiziksel olarak kaldırıldığı için hem bellek hem hesaplama azalır. <span id="s60Note"></span></p>
+      <p class="mt-2 text-slate-600 dark:text-slate-400" id="gpuNote"></p>
+    </div>
+  </div>
+
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h3 class="font-semibold">Karşılaştırma tablosu — <span id="p1TblDev"></span></h3>
+      <span class="text-xs text-slate-500 dark:text-slate-400">Sıralamak için sütun başlığına tıklayın</span>
+    </div>
+    <table class="mt-3 w-full text-sm num" id="p1Table">
+      <thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800">
+        <tr>
+          <th class="sortable py-2 pr-3" data-k="model" aria-sort="none">Model</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="size_mb" aria-sort="none">Boyut (MB)</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="mean_auroc" aria-sort="none">Ort. AUROC</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="delta_auroc" aria-sort="none">Δ AUROC</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="chexpert5_mean_auroc" aria-sort="none">CheXpert-5 AUROC</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="mean_opt_f1" aria-sort="none">Optimal F1</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="p50_ms" aria-sort="none">p50 (ms)</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="p95_ms" aria-sort="none">p95 (ms)</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="fps" aria-sort="none">FPS</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400" id="p1Foot"></p>
+  </div>
+
+  <div class="mt-5 grid lg:grid-cols-[3fr_2fr] gap-5">
+    <figure class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <figcaption class="font-semibold">Eşik kalibrasyonunun etkisi: F1@0,5 ↔ Optimal F1 — <span id="calDevName"></span></figcaption>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Sabit 0,5 eşiği ile sınıf bazlı kalibre eşiklerin karşılaştırması · 14 sınıf ortalaması · Kaynak: <span id="calSrc" class="font-mono"></span></p>
+      <div class="chart-box mt-3 h-64"><canvas id="chCal" role="img" aria-label="Eşik kalibrasyonu F1 karşılaştırma grafiği"></canvas></div>
+    </figure>
+    <div class="rounded-2xl border border-sky-300 dark:border-sky-700/60 bg-sky-50 dark:bg-sky-900/15 p-5 text-sm leading-relaxed" id="calNote"></div>
+  </div>
+
+  <h3 class="mt-8 font-semibold text-lg">Sınıf düzeyinde etki: ortalama metriklerin gizledikleri</h3>
+  <div class="mt-3 grid md:grid-cols-3 gap-4 text-sm" id="classCallouts"></div>
+
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
+    <h3 class="font-semibold">Duyarlılık analizi: az örnekli iki sınıf çıkarıldığında ortalama AUROC sıralaması</h3>
+    <table class="mt-3 w-full text-sm num" id="sensTable"></table>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400" id="sensNote"></p>
+  </div>
+
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+    <h3 class="font-semibold">Sınıf bazında AUROC tablosu (14 patoloji × 7 model)</h3>
+    <div class="overflow-x-auto mt-3"><table class="w-full text-xs num" id="pcTable"></table></div>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Hücre tonu AUROC büyüklüğünü gösterir (tek renk, açıktan koyuya). “—”: doğrulama kümesinde pozitif örnek olmadığı için hesaplanamadı. Kaynak: results/per_class_auroc.csv</p>
+  </div>
+</section>
+
+<!-- ============ 4. DONANIM & PARETO ============ -->
+<section id="donanim" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Donanımlar Arası Karşılaştırma ve Pareto Analizi</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Raspberry Pi 4, masaüstü CPU, RTX 3080 ve DGX Spark GB10 üzerinde aynı yedi ONNX modeli. Gecikmeler iki kat büyüklük mertebesine yayıldığı için gecikme eksenleri logaritmiktir.</p>
+
+  <figure class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+    <figcaption class="font-semibold">Faz 1 · p50 saf çıkarım gecikmesi, model × donanım (ms, log ölçek)</figcaption>
+    <p class="text-xs text-slate-500 dark:text-slate-400">Kaynak: results/offline_benchmark_{rpi4, desktop_cpu, rtx3080, dgxspark}.csv</p>
+    <div class="chart-box mt-3 h-80"><canvas id="chCross" role="img" aria-label="Donanımlar arası gecikme grafiği"></canvas></div>
+  </figure>
+
+  <div class="mt-5 grid lg:grid-cols-[2fr_1fr] gap-5">
+    <figure class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <figcaption class="font-semibold">Pareto: AUROC ↔ p50 gecikme</figcaption>
+        <div id="parDevBtns" class="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-ink-800 overflow-hidden text-xs no-print" role="group" aria-label="Pareto donanım seçici"></div>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Sol üst köşe en iyisidir. Kesikli çizgi, başka hiçbir modelin hem daha hızlı hem daha doğru olmadığı Pareto-optimal modelleri birleştirir. Gecikme aralığı dar olan donanımlarda x ekseni doğrusal, geniş olanlarda logaritmiktir.</p>
+      <div class="chart-box mt-3 h-80"><canvas id="chPareto" role="img" aria-label="Pareto saçılım grafiği"></canvas></div>
+    </figure>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 text-sm">
+      <div class="font-semibold">Pareto-optimal modeller — <span id="parDevName"></span></div>
+      <ul id="parList" class="mt-3 space-y-2"></ul>
+      <p class="mt-4 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" id="parNote"></p>
+    </div>
+  </div>
+
+  <figure class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <figcaption class="font-semibold">Faz 2 · Yerel uçtan uca (E2E) gecikme dağılımı</figcaption>
+      <div class="inline-flex rounded-lg border border-slate-300 dark:border-ink-800 overflow-hidden text-xs no-print" role="group" aria-label="Faz 2 görünüm">
+        <button class="seg-btn px-3 py-1.5 border-r border-slate-300 dark:border-ink-800" data-p2="pct" aria-pressed="true">Pay (%) · tüm ölçümler</button>
+        <button class="seg-btn px-3 py-1.5" data-p2="abs" aria-pressed="false">Mutlak (ms) · cihaz bazında</button>
+      </div>
+    </div>
+    <p class="text-xs text-slate-500 dark:text-slate-400">Görüntü okuma + ön işleme (<code class="font-mono">io_preprocess</code>), çıkarım (<code class="font-mono">inference</code>) ve son işleme (<code class="font-mono">postprocess</code>); HTTP yok, 234 görüntü ortalaması. Kaynak: results/phase2_summary_*.csv. Masaüstü CPU için yalnızca structured_60 ölçülmüştür.</p>
+    <div id="p2DevWrap" class="mt-3 hidden no-print"><div id="p2DevBtns" class="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-ink-800 overflow-hidden text-xs" role="group" aria-label="Faz 2 donanım seçici"></div></div>
+    <div class="chart-box mt-3" id="p2Box" style="height:460px"><canvas id="chP2" role="img" aria-label="Faz 2 gecikme dağılımı grafiği"></canvas></div>
+    <div class="mt-4 rounded-xl bg-sky-50 dark:bg-sky-900/15 border border-sky-200 dark:border-sky-800/60 p-4 text-sm" id="p2Insight"></div>
+  </figure>
+</section>
+
+<!-- ============ 5. FAZ 3 ============ -->
+<section id="faz3" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Faz 3 · FastAPI Uçtan Uca, Grad-CAM Darboğaz Ayrıştırması ve Çevrimdışı LLM</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">İstemci uçtan uca süresi (Client E2E) iki parçaya ayrılır: sunucunun <code class="font-mono text-sm">timing_ms</code> ile bildirdiği hesaplama süresi ve geri kalan her şey (istemci E2E − sunucu süresi). Grad-CAM ve LLM, sunucu zamanlayıcısı durduktan <em>sonra</em> çalıştığı için bu ikinci parçada yer alır.</p>
+
+  <div class="mt-5 flex flex-wrap items-center gap-3 no-print">
+    <span class="text-sm text-slate-500 dark:text-slate-400">Sunucu donanımı:</span>
+    <div id="p3DevBtns" class="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-ink-800 overflow-hidden text-sm" role="group" aria-label="Faz 3 donanım seçici"></div>
+  </div>
+
+  <div class="mt-5 grid lg:grid-cols-[3fr_2fr] gap-5">
+    <figure class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 flex flex-col">
+      <figcaption class="font-semibold">İstemci E2E gecikme ayrıştırması (ortalama, ms) — <span id="p3DevName"></span></figcaption>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Kaynak: results/e2e_summary_*.csv · 234 istek / senaryo</p>
+      <div class="chart-box mt-3 flex-1 min-h-[20rem]"><canvas id="chP3" role="img" aria-label="Faz 3 gecikme ayrıştırması grafiği"></canvas></div>
+    </figure>
+    <div class="space-y-4">
+      <div class="rounded-2xl border border-sky-300 dark:border-sky-700/60 bg-sky-50 dark:bg-sky-900/15 p-5 text-sm leading-relaxed" id="gcHighlight"></div>
+      <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 text-sm leading-relaxed" id="llmCard"></div>
+    </div>
+  </div>
+
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
+    <h3 class="font-semibold">Tüm Faz 3 senaryoları</h3>
+    <table class="mt-3 w-full text-sm num" id="p3Table"></table>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">“İstemci − sunucu” = istemci E2E − sunucu toplamı; Grad-CAM açıkken Grad-CAM hesaplaması + JPEG/Base64 kodlama + aktarımı, LLM açıkken LLM üretim süresini de içerir. Masaüstü CPU için Faz 3 ölçümü yapılmamıştır; LLM senaryosu yalnızca DGX Spark'ta (30 istek) ölçülmüştür.</p>
+  </div>
+</section>
+
+<!-- ============ 6. VAKALAR ============ -->
+<section id="vakalar" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Etkileşimli Klinik Vaka İnceleyici</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">CheXpert doğrulama kümesinden üç vaka, DGX Spark üzerinde <code class="font-mono text-sm">structured_60.onnx</code> + Grad-CAM + <code class="font-mono text-sm">qwen3.5:9b</code> ile işlenmiştir. Veriler <code class="font-mono text-sm">results/dgxspark_sample_clinical_reports.json</code> dosyasından birebir alınmıştır.</p>
+
+  <div id="caseTabs" class="mt-5 flex flex-wrap gap-2 no-print" role="tablist" aria-label="Vaka seçici"></div>
+
+  <div class="mt-5 grid lg:grid-cols-[1fr_1fr] gap-5">
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 class="font-semibold">14 patoloji olasılığı ve Optimal-F1 eşikleri</h3>
+        <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-3">
+          <span><span class="swatch" style="background:var(--s1)"></span> eşik altı</span>
+          <span><span class="swatch" style="background:var(--s2)"></span> eşik üstü (pozitif)</span>
+          <span><span class="inline-block w-0.5 h-3 bg-slate-900 dark:bg-white align-middle"></span> eşik</span>
+        </div>
+      </div>
+      <div id="probBars" class="mt-4 space-y-1.5"></div>
+      <p id="caseNote" class="mt-4 text-xs text-slate-500 dark:text-slate-400"></p>
+    </div>
+    <div class="space-y-5">
+      <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="caseMeta"></div>
+      <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-semibold">Çevrimdışı LLM klinik ön raporu</h3>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-ink-800 font-mono" id="reportModel"></span>
+        </div>
+        <div id="report" class="report mt-3 text-sm text-slate-700 dark:text-slate-300 max-h-[560px] overflow-y-auto pr-2"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7. YOL HARİTASI ============ -->
+<section id="yolharitasi" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Gelecek Çalışma · Tezin 2. Dönemi</h2>
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-6">
+    <div class="text-xs font-semibold uppercase tracking-widest text-violet-600 dark:text-violet-400">Mimari önizleme</div>
+    <h3 class="mt-1 text-xl font-bold">Çok Modlu Geç Klinik Füzyon (Multimodal Late Clinical Fusion)</h3>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 max-w-3xl">Göğüs röntgeni tahminleri, solunum/akciğer sesi kayıtlarından elde edilen spektrogram temsilleriyle karar düzeyinde birleştirilecek ve DGX Spark üzerindeki çevrimdışı LLM bu iki kanıt kaynağını tek bir klinik değerlendirmede yorumlayacaktır.</p>
+    <div class="mt-6 grid md:grid-cols-[1fr_auto_1fr_auto_1fr] gap-3 items-stretch text-sm">
+      <div class="space-y-3">
+        <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4">
+          <div class="font-semibold">🩻 Göğüs röntgeni</div>
+          <div class="mt-1 text-slate-600 dark:text-slate-400">structured_60.onnx → 14 sınıf olasılığı + Grad-CAM zon metni (mevcut sistem)</div>
+        </div>
+        <div class="rounded-xl border border-dashed border-violet-400 p-4">
+          <div class="font-semibold">🫁 Akciğer / solunum sesi</div>
+          <div class="mt-1 text-slate-600 dark:text-slate-400">Ses kaydı → spektrogram → ses temsili / bulgu olasılıkları (yöntem seçimi 2. dönemde yapılacak)</div>
+        </div>
+      </div>
+      <div class="hidden md:flex items-center text-3xl text-slate-400" aria-hidden="true">→</div>
+      <div class="rounded-xl border border-dashed border-violet-400 p-4 flex flex-col justify-center">
+        <div class="font-semibold">⚖️ Geç füzyon katmanı</div>
+        <div class="mt-1 text-slate-600 dark:text-slate-400">Her modalite bağımsız çalışır; çıktılar karar düzeyinde yapılandırılmış bir kanıt özetinde birleştirilir. Bir modalite eksik olsa bile sistem çalışmaya devam eder.</div>
+      </div>
+      <div class="hidden md:flex items-center text-3xl text-slate-400" aria-hidden="true">→</div>
+      <div class="rounded-xl border border-dashed border-violet-400 p-4 flex flex-col justify-center">
+        <div class="font-semibold">🧠 Çevrimdışı LLM (DGX Spark)</div>
+        <div class="mt-1 text-slate-600 dark:text-slate-400">Görüntü + ses kanıtını birlikte yorumlayan Türkçe klinik değerlendirme; veriler kurum dışına çıkmaz (KVKK).</div>
+      </div>
+    </div>
+    <p class="mt-5 text-xs text-slate-500 dark:text-slate-400">Kesikli çerçeveli bileşenler planlanan çalışmadır; henüz ölçülmüş bir sonuç yoktur.</p>
+  </div>
+</section>
+
+<footer class="pt-8 border-t border-slate-200 dark:border-ink-800 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+  <div class="font-semibold text-slate-700 dark:text-slate-300">Sınırlılıklar ve yöntem notları</div>
+  <ul class="mt-2 list-disc pl-5 space-y-1">
+    <li>Tüm gecikmeler batch = 1 ile, ısınma turlarından sonra ölçülmüştür. Raspberry Pi 4'te her modelden önce CPU sıcaklığının 60 °C altına inmesi beklenmiştir.</li>
+    <li>Faz 3 sunucu süresi (<code class="font-mono">total_server_ms</code>) Grad-CAM ve LLM adımlarını kapsamaz; bu adımların maliyeti “istemci − sunucu” farkına yansır ve ağ aktarımından ayrı ölçülmemiştir.</li>
+    <li>LLM gecikme benchmark'ı <code class="font-mono">max_tokens = 300</code>, örnek klinik raporlar <code class="font-mono">max_tokens = 2500</code> ile üretilmiştir.</li>
+    <li>Doğrulama kümesi ağırlık seçimi, öğrenme oranı planlaması ve eşik seçimi için de kullanılmıştır; ayrı bir test kümesi yoktur. Optimal F1 değerleri bu nedenle iyimserdir.</li>
+    <li>Ortalama AUROC, az pozitif örnekli sınıflara (Akciğer Lezyonu, Diğer Plevral Bulgular) çok duyarlıdır; modeller arasındaki küçük farklar kesin üstünlük olarak yorumlanmamalıdır.</li>
+    <li>Uzamsal-metin köprüsünün LLM halüsinasyonunu azaltma etkisi tasarım hedefidir; nicel olarak ölçülmemiştir.</li>
+    <li>LLM raporları karar destek amaçlıdır; nihai tanı yetkisi hekimdedir.</li>
+    <li>Veri kaynağı: <code class="font-mono">results/*.csv</code>, <code class="font-mono">results/thresholds.json</code>, <code class="font-mono">results/dgxspark_sample_clinical_reports.json</code>.</li>
+  </ul>
+  <p class="mt-4">CheXpert-EdgeAI · Bitirme Tezi · 2026</p>
+</footer>
+</main>
+
+<script>
+/* ======================= VERİ (results/ klasöründen otomatik üretildi) ======================= */
+const DATA = /*DATA-BEGIN*/{"accuracy":[{"model":"baseline_densenet121.onnx","size_mb":26.98,"mean_auroc":0.8393,"delta_auroc":0.0,"chexpert5_mean_auroc":0.8802,"mean_opt_f1":0.4597},{"model":"structured_20.onnx","size_mb":17.08,"mean_auroc":0.8157,"delta_auroc":-0.0236,"chexpert5_mean_auroc":0.8847,"mean_opt_f1":0.4497},{"model":"structured_40.onnx","size_mb":9.8,"mean_auroc":0.7877,"delta_auroc":-0.0516,"chexpert5_mean_auroc":0.8765,"mean_opt_f1":0.4412},{"model":"structured_60.onnx","size_mb":4.4,"mean_auroc":0.81,"delta_auroc":-0.0293,"chexpert5_mean_auroc":0.8846,"mean_opt_f1":0.4522},{"model":"unstructured_20.onnx","size_mb":26.98,"mean_auroc":0.8144,"delta_auroc":-0.025,"chexpert5_mean_auroc":0.8653,"mean_opt_f1":0.4315},{"model":"unstructured_40.onnx","size_mb":26.98,"mean_auroc":0.8411,"delta_auroc":0.0018,"chexpert5_mean_auroc":0.8583,"mean_opt_f1":0.4481},{"model":"unstructured_60.onnx","size_mb":26.98,"mean_auroc":0.8101,"delta_auroc":-0.0292,"chexpert5_mean_auroc":0.8657,"mean_opt_f1":0.4496}],"classes":["No Finding","Enlarged Cardiomediastinum","Cardiomegaly","Lung Opacity","Lung Lesion","Edema","Consolidation","Pneumonia","Atelectasis","Pneumothorax","Pleural Effusion","Pleural Other","Fracture","Support Devices"],"per_class":{"baseline_densenet121.onnx":{"No Finding":0.8898,"Enlarged Cardiomediastinum":0.5036,"Cardiomegaly":0.7937,"Lung Opacity":0.9217,"Lung Lesion":0.6953,"Edema":0.9358,"Consolidation":0.9089,"Pneumonia":0.6897,"Atelectasis":0.8308,"Pneumothorax":0.9159,"Pleural Effusion":0.9318,"Pleural Other":0.9528,"Fracture":null,"Support Devices":0.9413},"structured_20.onnx":{"No Finding":0.8569,"Enlarged Cardiomediastinum":0.4533,"Cardiomegaly":0.8128,"Lung Opacity":0.8949,"Lung Lesion":0.5236,"Edema":0.9271,"Consolidation":0.9171,"Pneumonia":0.7815,"Atelectasis":0.839,"Pneumothorax":0.7782,"Pleural Effusion":0.9273,"Pleural Other":0.9657,"Fracture":null,"Support Devices":0.9269},"structured_40.onnx":{"No Finding":0.8751,"Enlarged Cardiomediastinum":0.5587,"Cardiomegaly":0.8123,"Lung Opacity":0.9215,"Lung Lesion":0.176,"Edema":0.9309,"Consolidation":0.9124,"Pneumonia":0.7163,"Atelectasis":0.7982,"Pneumothorax":0.7666,"Pleural Effusion":0.9288,"Pleural Other":0.9142,"Fracture":null,"Support Devices":0.9297},"structured_60.onnx":{"No Finding":0.9119,"Enlarged Cardiomediastinum":0.5406,"Cardiomegaly":0.8071,"Lung Opacity":0.9117,"Lung Lesion":0.4292,"Edema":0.9229,"Consolidation":0.9412,"Pneumonia":0.7035,"Atelectasis":0.8347,"Pneumothorax":0.7174,"Pleural Effusion":0.9173,"Pleural Other":0.97,"Fracture":null,"Support Devices":0.9225},"unstructured_20.onnx":{"No Finding":0.8704,"Enlarged Cardiomediastinum":0.5787,"Cardiomegaly":0.8109,"Lung Opacity":0.9023,"Lung Lesion":0.5494,"Edema":0.9088,"Consolidation":0.8762,"Pneumonia":0.6515,"Atelectasis":0.8101,"Pneumothorax":0.8744,"Pleural Effusion":0.9204,"Pleural Other":0.8798,"Fracture":null,"Support Devices":0.9536},"unstructured_40.onnx":{"No Finding":0.8872,"Enlarged Cardiomediastinum":0.5281,"Cardiomegaly":0.7764,"Lung Opacity":0.9058,"Lung Lesion":0.8755,"Edema":0.9307,"Consolidation":0.9049,"Pneumonia":0.698,"Atelectasis":0.7634,"Pneumothorax":0.8258,"Pleural Effusion":0.9162,"Pleural Other":0.9871,"Fracture":null,"Support Devices":0.9355},"unstructured_60.onnx":{"No Finding":0.8747,"Enlarged Cardiomediastinum":0.5613,"Cardiomegaly":0.7813,"Lung Opacity":0.8968,"Lung Lesion":0.3348,"Edema":0.9406,"Consolidation":0.891,"Pneumonia":0.7323,"Atelectasis":0.8002,"Pneumothorax":0.8955,"Pleural Effusion":0.9155,"Pleural Other":0.9528,"Fracture":null,"Support Devices":0.955}},"offline":{"rpi4":[{"model":"baseline_densenet121.onnx","provider":"CPUExecutionProvider","size_mb":26.98,"mean_auroc":0.8394,"mean_opt_f1":0.46,"f1_at_05":0.3416,"mean_ms":360.63,"p50_ms":360.24,"p95_ms":363.05,"fps":2.8,"process_ram_mb":651.4,"model_ram_delta_mb":72.3},{"model":"structured_20.onnx","provider":"CPUExecutionProvider","size_mb":17.08,"mean_auroc":0.8157,"mean_opt_f1":0.4496,"f1_at_05":0.325,"mean_ms":260.12,"p50_ms":260.08,"p95_ms":261.22,"fps":3.8,"process_ram_mb":642.3,"model_ram_delta_mb":3.5},{"model":"structured_40.onnx","provider":"CPUExecutionProvider","size_mb":9.8,"mean_auroc":0.7879,"mean_opt_f1":0.4412,"f1_at_05":0.3148,"mean_ms":178.33,"p50_ms":178.27,"p95_ms":179.05,"fps":5.6,"process_ram_mb":628.2,"model_ram_delta_mb":10.2},{"model":"structured_60.onnx","provider":"CPUExecutionProvider","size_mb":4.4,"mean_auroc":0.81,"mean_opt_f1":0.4522,"f1_at_05":0.3162,"mean_ms":102.16,"p50_ms":102.14,"p95_ms":102.67,"fps":9.8,"process_ram_mb":628.2,"model_ram_delta_mb":0.0},{"model":"unstructured_20.onnx","provider":"CPUExecutionProvider","size_mb":26.98,"mean_auroc":0.8144,"mean_opt_f1":0.4315,"f1_at_05":0.3083,"mean_ms":362.76,"p50_ms":363.26,"p95_ms":366.83,"fps":2.8,"process_ram_mb":648.4,"model_ram_delta_mb":20.2},{"model":"unstructured_40.onnx","provider":"CPUExecutionProvider","size_mb":26.98,"mean_auroc":0.8412,"mean_opt_f1":0.4481,"f1_at_05":0.3327,"mean_ms":370.62,"p50_ms":370.08,"p95_ms":378.93,"fps":2.7,"process_ram_mb":647.0,"model_ram_delta_mb":23.3},{"model":"unstructured_60.onnx","provider":"CPUExecutionProvider","size_mb":26.98,"mean_auroc":0.8101,"mean_opt_f1":0.4496,"f1_at_05":0.341,"mean_ms":386.12,"p50_ms":385.15,"p95_ms":394.42,"fps":2.6,"process_ram_mb":649.9,"model_ram_delta_mb":30.5}],"desktop_cpu":[{"model":"baseline_densenet121.onnx","provider":"CPUExecutionProvider","size_mb":26.98,"mean_auroc":0.8394,"mean_opt_f1":0.46,"f1_at_05":0.3416,"mean_ms":18.2,"p50_ms":18.32,"p95_ms":19.8,"fps":54.9,"process_ram_mb":773.6,"model_ram_delta_mb":88.5},{"model":"structured_20.onnx","provider":"CPUExecutionProvider","size_mb":17.08,"mean_auroc":0.8157,"mean_opt_f1":0.4496,"f1_at_05":0.325,"mean_ms":21.48,"p50_ms":21.18,"p95_ms":24.46,"fps":46.6,"process_ram_mb":748.5,"model_ram_delta_mb":45.4},{"model":"structured_40.onnx","provider":"CPUExecutionProvider","size_mb":9.8,"mean_auroc":0.7878,"mean_opt_f1":0.4412,"f1_at_05":0.3148,"mean_ms":15.14,"p50_ms":14.9,"p95_ms":17.54,"fps":66.1,"process_ram_mb":738.5,"model_ram_delta_mb":18.1},{"model":"structured_60.onnx","provider":"CPUExecutionProvider","size_mb":4.4,"mean_auroc":0.81,"mean_opt_f1":0.4522,"f1_at_05":0.3162,"mean_ms":9.66,"p50_ms":9.49,"p95_ms":11.81,"fps":103.6,"process_ram_mb":731.9,"model_ram_delta_mb":9.9},{"model":"unstructured_20.onnx","provider":"CPUExecutionProvider","size_mb":26.98,"mean_auroc":0.8143,"mean_opt_f1":0.4315,"f1_at_05":0.3083,"mean_ms":18.54,"p50_ms":18.7,"p95_ms":19.79,"fps":53.9,"process_ram_mb":758.8,"model_ram_delta_mb":36.8},{"model":"unstructured_40.onnx","provider":"CPUExecutionProvider","size_mb":26.98,"mean_auroc":0.8412,"mean_opt_f1":0.4481,"f1_at_05":0.333,"mean_ms":18.03,"p50_ms":18.1,"p95_ms":19.55,"fps":55.5,"process_ram_mb":759.0,"model_ram_delta_mb":50.6},{"model":"unstructured_60.onnx","provider":"CPUExecutionProvider","size_mb":26.98,"mean_auroc":0.8101,"mean_opt_f1":0.4496,"f1_at_05":0.341,"mean_ms":18.49,"p50_ms":18.77,"p95_ms":19.8,"fps":54.1,"process_ram_mb":759.2,"model_ram_delta_mb":49.7}],"rtx3080":[{"model":"baseline_densenet121.onnx","provider":"CUDAExecutionProvider","size_mb":26.98,"mean_auroc":0.8393,"mean_opt_f1":0.4597,"f1_at_05":0.3412,"mean_ms":9.72,"p50_ms":9.67,"p95_ms":10.1,"fps":102.8,"process_ram_mb":1149.6,"model_ram_delta_mb":462.3},{"model":"structured_20.onnx","provider":"CUDAExecutionProvider","size_mb":17.08,"mean_auroc":0.8157,"mean_opt_f1":0.4497,"f1_at_05":0.326,"mean_ms":11.92,"p50_ms":11.9,"p95_ms":12.31,"fps":83.9,"process_ram_mb":1226.8,"model_ram_delta_mb":158.8},{"model":"structured_40.onnx","provider":"CUDAExecutionProvider","size_mb":9.8,"mean_auroc":0.7877,"mean_opt_f1":0.4412,"f1_at_05":0.3148,"mean_ms":8.74,"p50_ms":8.66,"p95_ms":9.39,"fps":114.4,"process_ram_mb":1231.6,"model_ram_delta_mb":90.7},{"model":"structured_60.onnx","provider":"CUDAExecutionProvider","size_mb":4.4,"mean_auroc":0.81,"mean_opt_f1":0.4522,"f1_at_05":0.3162,"mean_ms":8.94,"p50_ms":8.92,"p95_ms":9.48,"fps":111.8,"process_ram_mb":1248.6,"model_ram_delta_mb":103.6},{"model":"unstructured_20.onnx","provider":"CUDAExecutionProvider","size_mb":26.98,"mean_auroc":0.8144,"mean_opt_f1":0.4315,"f1_at_05":0.3083,"mean_ms":9.81,"p50_ms":9.68,"p95_ms":11.36,"fps":101.9,"process_ram_mb":1251.2,"model_ram_delta_mb":86.6},{"model":"unstructured_40.onnx","provider":"CUDAExecutionProvider","size_mb":26.98,"mean_auroc":0.8411,"mean_opt_f1":0.4481,"f1_at_05":0.333,"mean_ms":10.0,"p50_ms":10.1,"p95_ms":10.53,"fps":100.0,"process_ram_mb":1250.8,"model_ram_delta_mb":86.0},{"model":"unstructured_60.onnx","provider":"CUDAExecutionProvider","size_mb":26.98,"mean_auroc":0.8101,"mean_opt_f1":0.4496,"f1_at_05":0.3415,"mean_ms":9.84,"p50_ms":9.75,"p95_ms":10.47,"fps":101.7,"process_ram_mb":1253.6,"model_ram_delta_mb":71.6}],"dgxspark":[{"model":"baseline_densenet121.onnx","provider":"CUDAExecutionProvider","size_mb":26.98,"mean_auroc":0.8393,"mean_opt_f1":0.4593,"f1_at_05":0.3412,"mean_ms":3.7,"p50_ms":3.65,"p95_ms":3.87,"fps":270.6,"process_ram_mb":1824.5,"model_ram_delta_mb":9.5},{"model":"structured_20.onnx","provider":"CUDAExecutionProvider","size_mb":17.08,"mean_auroc":0.816,"mean_opt_f1":0.4497,"f1_at_05":0.326,"mean_ms":3.92,"p50_ms":3.86,"p95_ms":4.25,"fps":255.3,"process_ram_mb":1817.2,"model_ram_delta_mb":4.2},{"model":"structured_40.onnx","provider":"CUDAExecutionProvider","size_mb":9.8,"mean_auroc":0.7879,"mean_opt_f1":0.4412,"f1_at_05":0.3148,"mean_ms":3.35,"p50_ms":3.3,"p95_ms":3.7,"fps":298.5,"process_ram_mb":1815.0,"model_ram_delta_mb":115.5},{"model":"structured_60.onnx","provider":"CUDAExecutionProvider","size_mb":4.4,"mean_auroc":0.8093,"mean_opt_f1":0.4522,"f1_at_05":0.3162,"mean_ms":2.79,"p50_ms":2.73,"p95_ms":3.18,"fps":358.7,"process_ram_mb":1700.5,"model_ram_delta_mb":721.9},{"model":"unstructured_20.onnx","provider":"CUDAExecutionProvider","size_mb":26.98,"mean_auroc":0.8143,"mean_opt_f1":0.4315,"f1_at_05":0.3083,"mean_ms":3.68,"p50_ms":3.66,"p95_ms":3.69,"fps":272.1,"process_ram_mb":1829.4,"model_ram_delta_mb":7.0},{"model":"unstructured_40.onnx","provider":"CUDAExecutionProvider","size_mb":26.98,"mean_auroc":0.8411,"mean_opt_f1":0.4481,"f1_at_05":0.333,"mean_ms":3.77,"p50_ms":3.72,"p95_ms":4.14,"fps":265.0,"process_ram_mb":1829.4,"model_ram_delta_mb":2.2},{"model":"unstructured_60.onnx","provider":"CUDAExecutionProvider","size_mb":26.98,"mean_auroc":0.8102,"mean_opt_f1":0.4502,"f1_at_05":0.3415,"mean_ms":3.78,"p50_ms":3.76,"p95_ms":3.79,"fps":264.9,"process_ram_mb":1829.4,"model_ram_delta_mb":2.2}]},"phase2":[{"tag":"rpi4_baseline","model":"baseline_densenet121.onnx","provider":"CPUExecutionProvider","num_images":234,"single_e2e_mean_ms":370.02,"single_e2e_p50_ms":369.61,"single_e2e_p95_ms":371.65,"io_preprocess_mean_ms":8.53,"inference_mean_ms":361.35,"inference_p50_ms":360.87,"postprocess_mean_ms":0.14,"throughput_fps":2.7,"device":"rpi4","source":"phase2_summary_rpi4_baseline.csv","details_n":234,"details_io_p50_ms":8.59,"details_io_max_ms":9.09,"details_io_gt15_count":0},{"tag":"rpi4_structured20","model":"structured_20.onnx","provider":"CPUExecutionProvider","num_images":234,"single_e2e_mean_ms":270.63,"single_e2e_p50_ms":269.98,"single_e2e_p95_ms":271.52,"io_preprocess_mean_ms":8.58,"inference_mean_ms":261.9,"inference_p50_ms":261.24,"postprocess_mean_ms":0.15,"throughput_fps":3.7,"device":"rpi4","source":"phase2_summary_rpi4_structured20.csv","details_n":234,"details_io_p50_ms":8.63,"details_io_max_ms":9.3,"details_io_gt15_count":0},{"tag":"rpi4_structured40","model":"structured_40.onnx","provider":"CPUExecutionProvider","num_images":234,"single_e2e_mean_ms":188.2,"single_e2e_p50_ms":188.08,"single_e2e_p95_ms":189.41,"io_preprocess_mean_ms":8.53,"inference_mean_ms":179.53,"inference_p50_ms":179.38,"postprocess_mean_ms":0.15,"throughput_fps":5.31,"device":"rpi4","source":"phase2_summary_rpi4_structured40.csv","details_n":234,"details_io_p50_ms":8.58,"details_io_max_ms":9.11,"details_io_gt15_count":0},{"tag":"rpi4_structured60","model":"structured_60.onnx","provider":"CPUExecutionProvider","num_images":234,"single_e2e_mean_ms":125.84,"single_e2e_p50_ms":117.35,"single_e2e_p95_ms":119.94,"io_preprocess_mean_ms":20.91,"inference_mean_ms":104.79,"inference_p50_ms":104.29,"postprocess_mean_ms":0.14,"throughput_fps":7.95,"device":"rpi4","source":"phase2_summary_rpi4_structured60.csv","details_n":234,"details_io_p50_ms":12.89,"details_io_max_ms":969.73,"details_io_gt15_count":4},{"tag":"desktop_cpu","model":"structured_60.onnx","provider":"CPUExecutionProvider","num_images":234,"single_e2e_mean_ms":13.14,"single_e2e_p50_ms":12.82,"single_e2e_p95_ms":15.2,"io_preprocess_mean_ms":2.93,"inference_mean_ms":10.18,"inference_p50_ms":9.93,"postprocess_mean_ms":0.02,"throughput_fps":76.1,"device":"desktop_cpu","source":"phase2_summary_desktop_cpu.csv","details_n":234,"details_io_p50_ms":2.85,"details_io_max_ms":4.02,"details_io_gt15_count":0},{"tag":"rtx3080_baseline","model":"baseline_densenet121.onnx","provider":"CUDAExecutionProvider","num_images":234,"single_e2e_mean_ms":12.79,"single_e2e_p50_ms":12.77,"single_e2e_p95_ms":13.14,"io_preprocess_mean_ms":2.37,"inference_mean_ms":10.4,"inference_p50_ms":10.37,"postprocess_mean_ms":0.03,"throughput_fps":78.19,"device":"rtx3080","source":"phase2_summary_rtx3080_baseline.csv","details_n":234,"details_io_p50_ms":2.38,"details_io_max_ms":2.9,"details_io_gt15_count":0},{"tag":"rtx3080_structured20","model":"structured_20.onnx","provider":"CUDAExecutionProvider","num_images":234,"single_e2e_mean_ms":15.05,"single_e2e_p50_ms":14.98,"single_e2e_p95_ms":15.57,"io_preprocess_mean_ms":2.38,"inference_mean_ms":12.63,"inference_p50_ms":12.58,"postprocess_mean_ms":0.03,"throughput_fps":66.45,"device":"rtx3080","source":"phase2_summary_rtx3080_structured20.csv","details_n":234,"details_io_p50_ms":2.39,"details_io_max_ms":2.61,"details_io_gt15_count":0},{"tag":"rtx3080_structured40","model":"structured_40.onnx","provider":"CUDAExecutionProvider","num_images":234,"single_e2e_mean_ms":12.09,"single_e2e_p50_ms":11.84,"single_e2e_p95_ms":13.88,"io_preprocess_mean_ms":2.37,"inference_mean_ms":9.69,"inference_p50_ms":9.44,"postprocess_mean_ms":0.03,"throughput_fps":82.71,"device":"rtx3080","source":"phase2_summary_rtx3080_structured40.csv","details_n":234,"details_io_p50_ms":2.36,"details_io_max_ms":3.34,"details_io_gt15_count":0},{"tag":"rtx3080_structured60","model":"structured_60.onnx","provider":"CUDAExecutionProvider","num_images":234,"single_e2e_mean_ms":12.44,"single_e2e_p50_ms":12.42,"single_e2e_p95_ms":12.75,"io_preprocess_mean_ms":2.37,"inference_mean_ms":10.05,"inference_p50_ms":10.01,"postprocess_mean_ms":0.03,"throughput_fps":80.39,"device":"rtx3080","source":"phase2_summary_rtx3080_structured60.csv","details_n":234,"details_io_p50_ms":2.38,"details_io_max_ms":2.64,"details_io_gt15_count":0},{"tag":"dgxspark_baseline","model":"baseline_densenet121.onnx","provider":"CUDAExecutionProvider","num_images":234,"single_e2e_mean_ms":4.76,"single_e2e_p50_ms":4.74,"single_e2e_p95_ms":4.87,"io_preprocess_mean_ms":1.1,"inference_mean_ms":3.65,"inference_p50_ms":3.62,"postprocess_mean_ms":0.01,"throughput_fps":210.08,"device":"dgxspark","source":"phase2_summary_dgxspark_baseline.csv","details_n":234,"details_io_p50_ms":1.1,"details_io_max_ms":1.24,"details_io_gt15_count":0},{"tag":"dgxspark_structured20","model":"structured_20.onnx","provider":"CUDAExecutionProvider","num_images":234,"single_e2e_mean_ms":4.9,"single_e2e_p50_ms":4.89,"single_e2e_p95_ms":4.96,"io_preprocess_mean_ms":1.08,"inference_mean_ms":3.81,"inference_p50_ms":3.79,"postprocess_mean_ms":0.01,"throughput_fps":204.08,"device":"dgxspark","source":"phase2_summary_dgxspark_structured20.csv","details_n":234,"details_io_p50_ms":1.09,"details_io_max_ms":1.22,"details_io_gt15_count":0},{"tag":"dgxspark_structured40","model":"structured_40.onnx","provider":"CUDAExecutionProvider","num_images":234,"single_e2e_mean_ms":4.22,"single_e2e_p50_ms":4.2,"single_e2e_p95_ms":4.3,"io_preprocess_mean_ms":1.06,"inference_mean_ms":3.15,"inference_p50_ms":3.12,"postprocess_mean_ms":0.01,"throughput_fps":236.97,"device":"dgxspark","source":"phase2_summary_dgxspark_structured40.csv","details_n":234,"details_io_p50_ms":1.07,"details_io_max_ms":1.19,"details_io_gt15_count":0},{"tag":"dgxspark_structured60","model":"structured_60.onnx","provider":"CUDAExecutionProvider","num_images":234,"single_e2e_mean_ms":3.87,"single_e2e_p50_ms":3.85,"single_e2e_p95_ms":3.92,"io_preprocess_mean_ms":1.07,"inference_mean_ms":2.79,"inference_p50_ms":2.76,"postprocess_mean_ms":0.01,"throughput_fps":258.4,"device":"dgxspark","source":"phase2_summary_dgxspark_structured60.csv","details_n":234,"details_io_p50_ms":1.08,"details_io_max_ms":1.2,"details_io_gt15_count":0}],"phase3":[{"tag":"dgxspark_e2e_baseline","model":"baseline_densenet121.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":5.59,"client_e2e_p50_ms":5.55,"client_e2e_p95_ms":5.95,"network_mean_ms":0.75,"network_p50_ms":0.74,"server_total_mean_ms":4.84,"server_total_p50_ms":4.81,"inference_mean_ms":3.74,"inference_p50_ms":3.71,"llm_mean_ms":0.0,"effective_throughput_rps":178.89,"device":"dgxspark","source":"e2e_summary_dgxspark_e2e_baseline.csv"},{"tag":"dgxspark_e2e_gradcam_baseline","model":"baseline_densenet121.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":true,"generate_report":false,"client_e2e_mean_ms":30.48,"client_e2e_p50_ms":29.67,"client_e2e_p95_ms":33.73,"network_mean_ms":25.25,"network_p50_ms":24.44,"server_total_mean_ms":5.23,"server_total_p50_ms":5.23,"inference_mean_ms":4.04,"inference_p50_ms":4.03,"llm_mean_ms":0.0,"effective_throughput_rps":32.81,"device":"dgxspark","source":"e2e_summary_dgxspark_e2e_gradcam_baseline.csv"},{"tag":"dgxspark_e2e_gradcam_structured60","model":"structured_60.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":true,"generate_report":false,"client_e2e_mean_ms":29.32,"client_e2e_p50_ms":28.77,"client_e2e_p95_ms":32.75,"network_mean_ms":24.87,"network_p50_ms":24.28,"server_total_mean_ms":4.45,"server_total_p50_ms":4.43,"inference_mean_ms":3.26,"inference_p50_ms":3.24,"llm_mean_ms":0.0,"effective_throughput_rps":34.11,"device":"dgxspark","source":"e2e_summary_dgxspark_e2e_gradcam_structured60.csv"},{"tag":"dgxspark_e2e_llm_structured60","model":"structured_60.onnx","provider":"CUDAExecutionProvider","num_requests":30,"include_gradcam":false,"generate_report":true,"client_e2e_mean_ms":7887.03,"client_e2e_p50_ms":7869.31,"client_e2e_p95_ms":8014.51,"network_mean_ms":7881.06,"network_p50_ms":7864.82,"server_total_mean_ms":5.98,"server_total_p50_ms":4.53,"inference_mean_ms":4.42,"inference_p50_ms":3.29,"llm_mean_ms":7878.96,"effective_throughput_rps":0.13,"device":"dgxspark","source":"e2e_summary_dgxspark_e2e_llm_structured60.csv"},{"tag":"dgxspark_e2e_structured20","model":"structured_20.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":5.49,"client_e2e_p50_ms":5.45,"client_e2e_p95_ms":5.84,"network_mean_ms":0.65,"network_p50_ms":0.64,"server_total_mean_ms":4.84,"server_total_p50_ms":4.81,"inference_mean_ms":3.77,"inference_p50_ms":3.73,"llm_mean_ms":0.0,"effective_throughput_rps":182.15,"device":"dgxspark","source":"e2e_summary_dgxspark_e2e_structured20.csv"},{"tag":"dgxspark_e2e_structured40","model":"structured_40.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":5.06,"client_e2e_p50_ms":5.02,"client_e2e_p95_ms":5.22,"network_mean_ms":0.77,"network_p50_ms":0.74,"server_total_mean_ms":4.29,"server_total_p50_ms":4.27,"inference_mean_ms":3.18,"inference_p50_ms":3.15,"llm_mean_ms":0.0,"effective_throughput_rps":197.63,"device":"dgxspark","source":"e2e_summary_dgxspark_e2e_structured40.csv"},{"tag":"dgxspark_e2e_structured60","model":"structured_60.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":4.48,"client_e2e_p50_ms":4.46,"client_e2e_p95_ms":4.53,"network_mean_ms":0.65,"network_p50_ms":0.63,"server_total_mean_ms":3.83,"server_total_p50_ms":3.83,"inference_mean_ms":2.76,"inference_p50_ms":2.75,"llm_mean_ms":0.0,"effective_throughput_rps":223.21,"device":"dgxspark","source":"e2e_summary_dgxspark_e2e_structured60.csv"},{"tag":"local_rtx3080","model":"structured_60.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":16.19,"client_e2e_p50_ms":15.17,"client_e2e_p95_ms":19.41,"network_mean_ms":3.05,"network_p50_ms":2.75,"server_total_mean_ms":13.14,"server_total_p50_ms":12.37,"inference_mean_ms":10.92,"inference_p50_ms":10.14,"llm_mean_ms":0.0,"effective_throughput_rps":61.77,"device":"rtx3080","source":"e2e_summary_local_rtx3080.csv"},{"tag":"local_rtx3080_baseline","model":"baseline_densenet121.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":16.07,"client_e2e_p50_ms":15.54,"client_e2e_p95_ms":18.73,"network_mean_ms":2.59,"network_p50_ms":2.58,"server_total_mean_ms":13.48,"server_total_p50_ms":12.96,"inference_mean_ms":11.23,"inference_p50_ms":10.73,"llm_mean_ms":0.0,"effective_throughput_rps":62.23,"device":"rtx3080","source":"e2e_summary_local_rtx3080_baseline.csv"},{"tag":"local_rtx3080_gradcam_baseline","model":"baseline_densenet121.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":true,"generate_report":false,"client_e2e_mean_ms":86.44,"client_e2e_p50_ms":81.95,"client_e2e_p95_ms":105.3,"network_mean_ms":70.34,"network_p50_ms":66.09,"server_total_mean_ms":16.1,"server_total_p50_ms":15.17,"inference_mean_ms":13.35,"inference_p50_ms":12.28,"llm_mean_ms":0.0,"effective_throughput_rps":11.57,"device":"rtx3080","source":"e2e_summary_local_rtx3080_gradcam_baseline.csv"},{"tag":"local_rtx3080_gradcam_structured60","model":"structured_60.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":true,"generate_report":false,"client_e2e_mean_ms":84.09,"client_e2e_p50_ms":83.68,"client_e2e_p95_ms":90.07,"network_mean_ms":69.39,"network_p50_ms":69.34,"server_total_mean_ms":14.7,"server_total_p50_ms":14.57,"inference_mean_ms":11.71,"inference_p50_ms":11.69,"llm_mean_ms":0.0,"effective_throughput_rps":11.89,"device":"rtx3080","source":"e2e_summary_local_rtx3080_gradcam_structured60.csv"},{"tag":"local_rtx3080_structured20","model":"structured_20.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":17.74,"client_e2e_p50_ms":17.16,"client_e2e_p95_ms":18.13,"network_mean_ms":3.19,"network_p50_ms":2.63,"server_total_mean_ms":14.55,"server_total_p50_ms":14.5,"inference_mean_ms":12.3,"inference_p50_ms":12.2,"llm_mean_ms":0.0,"effective_throughput_rps":56.37,"device":"rtx3080","source":"e2e_summary_local_rtx3080_structured20.csv"},{"tag":"local_rtx3080_structured40","model":"structured_40.onnx","provider":"CUDAExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":15.39,"client_e2e_p50_ms":14.51,"client_e2e_p95_ms":19.48,"network_mean_ms":2.84,"network_p50_ms":2.62,"server_total_mean_ms":12.54,"server_total_p50_ms":11.82,"inference_mean_ms":10.28,"inference_p50_ms":9.52,"llm_mean_ms":0.0,"effective_throughput_rps":64.98,"device":"rtx3080","source":"e2e_summary_local_rtx3080_structured40.csv"},{"tag":"rpi4_e2e_baseline","model":"baseline_densenet121.onnx","provider":"CPUExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":378.56,"client_e2e_p50_ms":378.49,"client_e2e_p95_ms":380.49,"network_mean_ms":9.03,"network_p50_ms":9.0,"server_total_mean_ms":369.53,"server_total_p50_ms":369.38,"inference_mean_ms":360.95,"inference_p50_ms":360.84,"llm_mean_ms":0.0,"effective_throughput_rps":2.64,"device":"rpi4","source":"e2e_summary_rpi4_e2e_baseline.csv"},{"tag":"rpi4_e2e_gradcam_baseline","model":"baseline_densenet121.onnx","provider":"CPUExecutionProvider","num_requests":234,"include_gradcam":true,"generate_report":false,"client_e2e_mean_ms":2794.64,"client_e2e_p50_ms":2790.82,"client_e2e_p95_ms":2839.12,"network_mean_ms":2411.65,"network_p50_ms":2408.05,"server_total_mean_ms":382.99,"server_total_p50_ms":380.92,"inference_mean_ms":374.36,"inference_p50_ms":372.23,"llm_mean_ms":0.0,"effective_throughput_rps":0.36,"device":"rpi4","source":"e2e_summary_rpi4_e2e_gradcam_baseline.csv"},{"tag":"rpi4_e2e_gradcam_structured60","model":"structured_60.onnx","provider":"CPUExecutionProvider","num_requests":234,"include_gradcam":true,"generate_report":false,"client_e2e_mean_ms":2524.39,"client_e2e_p50_ms":2524.06,"client_e2e_p95_ms":2558.78,"network_mean_ms":2407.85,"network_p50_ms":2406.36,"server_total_mean_ms":116.54,"server_total_p50_ms":114.3,"inference_mean_ms":107.87,"inference_p50_ms":105.62,"llm_mean_ms":0.0,"effective_throughput_rps":0.4,"device":"rpi4","source":"e2e_summary_rpi4_e2e_gradcam_structured60.csv"},{"tag":"rpi4_e2e_structured20","model":"structured_20.onnx","provider":"CPUExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":275.81,"client_e2e_p50_ms":275.7,"client_e2e_p95_ms":277.12,"network_mean_ms":9.06,"network_p50_ms":9.01,"server_total_mean_ms":266.75,"server_total_p50_ms":266.68,"inference_mean_ms":258.14,"inference_p50_ms":258.02,"llm_mean_ms":0.0,"effective_throughput_rps":3.63,"device":"rpi4","source":"e2e_summary_rpi4_e2e_structured20.csv"},{"tag":"rpi4_e2e_structured40","model":"structured_40.onnx","provider":"CPUExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":197.57,"client_e2e_p50_ms":197.44,"client_e2e_p95_ms":198.58,"network_mean_ms":9.11,"network_p50_ms":9.1,"server_total_mean_ms":188.46,"server_total_p50_ms":188.37,"inference_mean_ms":179.9,"inference_p50_ms":179.8,"llm_mean_ms":0.0,"effective_throughput_rps":5.06,"device":"rpi4","source":"e2e_summary_rpi4_e2e_structured40.csv"},{"tag":"rpi4_e2e_structured60","model":"structured_60.onnx","provider":"CPUExecutionProvider","num_requests":234,"include_gradcam":false,"generate_report":false,"client_e2e_mean_ms":119.73,"client_e2e_p50_ms":119.69,"client_e2e_p95_ms":120.41,"network_mean_ms":9.06,"network_p50_ms":9.01,"server_total_mean_ms":110.67,"server_total_p50_ms":110.67,"inference_mean_ms":102.11,"inference_p50_ms":102.07,"llm_mean_ms":0.0,"effective_throughput_rps":8.35,"device":"rpi4","source":"e2e_summary_rpi4_e2e_structured60.csv"}],"thresholds":{"model":"structured_60.onnx","mean_auroc":0.81,"mean_opt_f1":0.4522,"thresholds":{"No Finding":0.36,"Enlarged Cardiomediastinum":0.1,"Cardiomegaly":0.1,"Lung Opacity":0.36,"Lung Lesion":0.5,"Edema":0.46,"Consolidation":0.1,"Pneumonia":0.12,"Atelectasis":0.28,"Pneumothorax":0.12,"Pleural Effusion":0.48,"Pleural Other":0.5,"Fracture":0.5,"Support Devices":0.38}},"cases":[{"image":"data/CheXpert-v1.0-small/valid/patient64541/study1/view1_frontal.jpg","result":{"model":"structured_60.onnx","provider":"CUDAExecutionProvider","detected_findings":[{"class":"Atelectasis","probability":0.3918,"percentage":39.18,"threshold":0.28,"detected":true}],"predictions":{"No Finding":{"probability":0.0911,"percentage":9.11,"threshold":0.36,"detected":false},"Enlarged Cardiomediastinum":{"probability":0.0414,"percentage":4.14,"threshold":0.1,"detected":false},"Cardiomegaly":{"probability":0.0679,"percentage":6.79,"threshold":0.1,"detected":false},"Lung Opacity":{"probability":0.2909,"percentage":29.09,"threshold":0.36,"detected":false},"Lung Lesion":{"probability":0.0369,"percentage":3.69,"threshold":0.5,"detected":false},"Edema":{"probability":0.1642,"percentage":16.42,"threshold":0.46,"detected":false},"Consolidation":{"probability":0.0308,"percentage":3.08,"threshold":0.1,"detected":false},"Pneumonia":{"probability":0.022,"percentage":2.2,"threshold":0.12,"detected":false},"Atelectasis":{"probability":0.3918,"percentage":39.18,"threshold":0.28,"detected":true},"Pneumothorax":{"probability":0.0652,"percentage":6.52,"threshold":0.12,"detected":false},"Pleural Effusion":{"probability":0.1028,"percentage":10.28,"threshold":0.48,"detected":false},"Pleural Other":{"probability":0.0122,"percentage":1.22,"threshold":0.5,"detected":false},"Fracture":{"probability":0.0806,"percentage":8.06,"threshold":0.5,"detected":false},"Support Devices":{"probability":0.114,"percentage":11.4,"threshold":0.38,"detected":false}},"timing_ms":{"preprocess_ms":2.16,"inference_ms":6.94,"postprocess_ms":0.07,"total_server_ms":9.17},"focus_disease_gradcam":"Atelectasis","gradcam_region":"sol hemitoraks (radyolojik sol), orta zon (hiler) (yüksek aktivasyon alanı: %1.2)","clinical_report":{"status":"ok","model":"qwen3.5:9b","latency_ms":56257.26,"summary":"**1) Bulgular**\nDerin öğrenme modeli (DenseNet-121) analizi sonucunda, belirlenen eşik değerinin (0.28) üzerinde kalan tek pozitif bulgu **\"Atelectasis\" (Akciğer Kollapsı)** olarak tespit edilmiştir. Tespit edilen olasılık değeri %39.18'dir. En yüksek 5 olasılık sıralamasında Lung Opacity (%29.09), Edema (%16.42) ve diğerleri eşik değerinin altında kalmıştır.\n\n**2) Grad-CAM Anatomik Korelasyon**\nModelin dikkatini çeken Grad-CAM aktivasyonu, **radyolojik sol hemitoraksın orta bölgesi ve hiler yapılar** etrafında yoğunlaşmıştır (yüksek aktivasyon alanı: %1.2). Bu görsel odaklanma, tespit edilen atelektazis bulgusunun anatomik olarak sol akciğerin orta/hiyal segmentlerinde yer alabileceğini doğrulamaktadır.\n\n**3) Klinik Yorum ve Öneri**\nMevcut veriler ışığında, hastada sol hemitoraks orta zonunda atelektazis şüphesi bulunmaktadır. Bu bulgu, post-operatif durumlar, bronşial obstrüksiyon veya pnömoni sonrası süreçlerle ilişkili olabilir. Yapay zeka destekli analiz eşik değerini geçse de olasılık oranı %40 seviyesinde olduğu için kesin tanıyı klinik korelasyon ve radyolojik görüntü incelemesi ile doğrulamanız önerilir. Hastanın semptomatik durumu (öksürük, dispne) ve öyküsü değerlendirilmelidir."}}},{"image":"data/CheXpert-v1.0-small/valid/patient64542/study1/view1_frontal.jpg","result":{"model":"structured_60.onnx","provider":"CUDAExecutionProvider","detected_findings":[],"predictions":{"No Finding":{"probability":0.7032,"percentage":70.32,"threshold":0.36,"detected":true},"Enlarged Cardiomediastinum":{"probability":0.029,"percentage":2.9,"threshold":0.1,"detected":false},"Cardiomegaly":{"probability":0.014,"percentage":1.4,"threshold":0.1,"detected":false},"Lung Opacity":{"probability":0.0422,"percentage":4.22,"threshold":0.36,"detected":false},"Lung Lesion":{"probability":0.0273,"percentage":2.73,"threshold":0.5,"detected":false},"Edema":{"probability":0.0043,"percentage":0.43,"threshold":0.46,"detected":false},"Consolidation":{"probability":0.0082,"percentage":0.82,"threshold":0.1,"detected":false},"Pneumonia":{"probability":0.0121,"percentage":1.21,"threshold":0.12,"detected":false},"Atelectasis":{"probability":0.0364,"percentage":3.64,"threshold":0.28,"detected":false},"Pneumothorax":{"probability":0.0137,"percentage":1.37,"threshold":0.12,"detected":false},"Pleural Effusion":{"probability":0.0339,"percentage":3.39,"threshold":0.48,"detected":false},"Pleural Other":{"probability":0.006,"percentage":0.6,"threshold":0.5,"detected":false},"Fracture":{"probability":0.0286,"percentage":2.86,"threshold":0.5,"detected":false},"Support Devices":{"probability":0.1519,"percentage":15.19,"threshold":0.38,"detected":false}},"timing_ms":{"preprocess_ms":2.05,"inference_ms":6.85,"postprocess_ms":0.06,"total_server_ms":8.96},"focus_disease_gradcam":"Support Devices","gradcam_region":"sol hemitoraks (radyolojik sol), orta zon (hiler) (yüksek aktivasyon alanı: %11.3)","clinical_report":{"status":"ok","model":"qwen3.5:9b","latency_ms":55631.27,"summary":"**Radyolojik Yapay Zeka Karar Destek Raporu**\n\n**1. Bulgular**\nYapılan derin öğrenme (DenseNet-121) analizi sonucunda, görüntüde klinik açıdan önemli patolojik değişiklik tespit edilmemiştir. Modelin en yüksek olasılıkla verdiği tahmin **\"No Finding\" (%70.32)** olarak kaydedilmiştir. Eşik değer üzeri pozitif bulgular listesi boş olup, raporlanacak aktif patoloji (Lung Opacity, Atelectasis vb.) bulunmamaktadır. İkinci sıradaki tespit olan \"Support Devices\" (%15.19), görüntüdeki teknik cihaz varlığını yansıtmaktadır.\n\n**2. Grad-CAM Anatomik Korelasyon**\nGrad-CAM (Gradient-weighted Class Activation Mapping) haritalama analizi, modelin dikkatinin patolojik alanlar yerine **tıbbi destek cihazları** üzerine yoğunlaştığını göstermektedir.\n*   **Odaklanan Sınıf:** Support Devices\n*   **Anatomik Bölge:** Sol hemitoraks (radyolojik sol), orta zon (hiler)\n*   **Aktivasyon Alanı:** %11.3\nBu aktivasyon, modelin görüntüdeki cihaz yerleşimlerini veya hiler bölgedeki teknik artefaktları algıladığını doğrulamaktadır; bu alanlarda patolojik yoğunluk beklenmemektedir.\n\n**3. Klinik Yorum ve Öneri**\nGörüntüde belirgin akciğer hastalığı, enfeksiyon veya sıvı birikimi gibi patolojik bulgular tespit edilmemiştir. Analiz sonuçları, görüntünün radyolojik açıdan **normal** kabul edilebileceğini desteklemektedir.\n\n*   **Öneri:** Raporun klinik bağlamda değerlendirilmesi sırasında hastanın yoğun bakım veya takip cihazı (ECG elektrotları, kateter vb.) kullanıp kullanmadığı göz önünde bulundurulmalıdır.\n*   **Sonuç:** Yapay zeka destekli ön değerlendirmeye göre patolojik bir durum bulunmamaktadır; nihai tanı ve raporlama yetkisi radyologda kalmaktadır."}}},{"image":"data/CheXpert-v1.0-small/valid/patient64543/study1/view1_frontal.jpg","result":{"model":"structured_60.onnx","provider":"CUDAExecutionProvider","detected_findings":[{"class":"Lung Opacity","probability":0.6089,"percentage":60.89,"threshold":0.36,"detected":true}],"predictions":{"No Finding":{"probability":0.0208,"percentage":2.08,"threshold":0.36,"detected":false},"Enlarged Cardiomediastinum":{"probability":0.0947,"percentage":9.47,"threshold":0.1,"detected":false},"Cardiomegaly":{"probability":0.0839,"percentage":8.39,"threshold":0.1,"detected":false},"Lung Opacity":{"probability":0.6089,"percentage":60.89,"threshold":0.36,"detected":true},"Lung Lesion":{"probability":0.1053,"percentage":10.53,"threshold":0.5,"detected":false},"Edema":{"probability":0.1858,"percentage":18.58,"threshold":0.46,"detected":false},"Consolidation":{"probability":0.0648,"percentage":6.48,"threshold":0.1,"detected":false},"Pneumonia":{"probability":0.0382,"percentage":3.82,"threshold":0.12,"detected":false},"Atelectasis":{"probability":0.1627,"percentage":16.27,"threshold":0.28,"detected":false},"Pneumothorax":{"probability":0.0863,"percentage":8.63,"threshold":0.12,"detected":false},"Pleural Effusion":{"probability":0.4471,"percentage":44.71,"threshold":0.48,"detected":false},"Pleural Other":{"probability":0.092,"percentage":9.2,"threshold":0.5,"detected":false},"Fracture":{"probability":0.1128,"percentage":11.28,"threshold":0.5,"detected":false},"Support Devices":{"probability":0.2186,"percentage":21.86,"threshold":0.38,"detected":false}},"timing_ms":{"preprocess_ms":2.25,"inference_ms":6.61,"postprocess_ms":0.06,"total_server_ms":8.92},"focus_disease_gradcam":"Lung Opacity","gradcam_region":"sağ hemitoraks (radyolojik sağ), orta zon (hiler) (yüksek aktivasyon alanı: %15.0)","clinical_report":{"status":"ok","model":"qwen3.5:9b","latency_ms":61766.38,"summary":"**Radyolojik Yapay Zeka Destekli Ön Değerlendirme Raporu**\n\n**1) Bulgular**\nYapay zeka destekli analiz (DenseNet-121 modeli) sonucunda, tanımlanan eşik değerinin (0.36) üzerinde kalan tek pozitif tespit **Akciğer Opakitesi** olarak kaydedilmiştir. Modelin bu bulgu için hesapladığı olasılık değeri %60.89 seviyesindedir. Diğer potansiyel bulgular (Pleural Effusion, Edema, Atelectasis vb.) model tarafından değerlendirilmiş olsa da, belirlenen eşik değerlerinin altında kalmış olup pozitif olarak raporlanmamıştır.\n\n**2) Grad-CAM Anatomik Korelasyon**\nGrad-CAM (Gradient-weighted Class Activation Mapping) haritalama analizi, modelin dikkatini yoğunlaştırdığı anatomik bölgeyi ortaya koymaktadır. Analiz sonuçlarına göre, **Akciğer Opakitesi** sınıfının en yüksek aktivasyon alanı **sağ hemitoraksın orta zonunda (hiler bölge)** lokalize edilmiştir. Bu bölgedeki piksel aktivasyon oranı %15.0 olarak ölçülmüş olup, opakitenin bu spesifik anatomik konumda yoğunlaştığını doğrulamaktadır.\n\n**3) Klinik Yorum ve Öneri**\nRaporlanan Akciğer Opakitesi bulgusu, hiler bölgeye yakın lokalizasyonu nedeniyle pnömoni, nodüler lezyon veya lenfadenopati gibi patolojileri ayırt etme ihtiyacını gündeme getirmektedir. Yapay zeka destekli analiz, bu alanın dikkatle incelenmesi gerektiğini işaret etmektedir.\n\n**Öneriler:**\n*   **Klinik Korelasyon:** Bulguların hastanın semptomları (öksürük, ateş, nefes darlığı) ve laboratuvar bulguları ile değerlendirilmesi önerilir.\n*   **Görsel Kontrol:** Grad-CAM haritası gösterilen sağ hemitoraks hiler bölgesi, radyolog tarafından manuel olarak detaylı incelenmelidir.\n*   **Takip:** Belirsizlik devam ederse veya klinik şüphe varsa, hastanın durumuna göre toraks BT (Multiplanar Rekonstrüksiyon) ile daha detaylı anatomik karakterizasyon yapılması faydalı olabilir.\n\n*Not: Bu rapor yapay zeka destekli bir karar destek aracıdır ve nihai tanıyı hekimin klinik muayenesi ve görüntüleme verileri doğrultusunda vereceği sonuca dayanmalıdır.*"}}}]}/*DATA-END*/;
+
+/* ======================= SABİTLER ======================= */
+const DEVICES = ['rpi4', 'desktop_cpu', 'rtx3080', 'dgxspark'];
+const DEV_LABEL = { rpi4: 'Raspberry Pi 4', desktop_cpu: 'Masaüstü CPU', rtx3080: 'RTX 3080', dgxspark: 'DGX Spark GB10' };
+const DEV_VAR = { rpi4: '--s1', desktop_cpu: '--s2', rtx3080: '--s3', dgxspark: '--s4' };
+const MODELS = ['baseline_densenet121.onnx', 'structured_20.onnx', 'structured_40.onnx', 'structured_60.onnx', 'unstructured_20.onnx', 'unstructured_40.onnx', 'unstructured_60.onnx'];
+const MODEL_LABEL = {
+  'baseline_densenet121.onnx': 'Temel (DenseNet-121)', 'structured_20.onnx': 'Yapısal %20', 'structured_40.onnx': 'Yapısal %40', 'structured_60.onnx': 'Yapısal %60',
+  'unstructured_20.onnx': 'Yapısal olmayan %20', 'unstructured_40.onnx': 'Yapısal olmayan %40', 'unstructured_60.onnx': 'Yapısal olmayan %60'
+};
+const SHORT = { 'baseline_densenet121.onnx': 'Temel', 'structured_20.onnx': 'S-20', 'structured_40.onnx': 'S-40', 'structured_60.onnx': 'S-60', 'unstructured_20.onnx': 'U-20', 'unstructured_40.onnx': 'U-40', 'unstructured_60.onnx': 'U-60' };
+const family = m => m.startsWith('baseline') ? 'baseline' : (m.startsWith('structured') ? 'structured' : 'unstructured');
+const FAM_VAR = { baseline: '--neutral', structured: '--s1', unstructured: '--s2' };
+const FAM_LABEL = { baseline: 'Temel model', structured: 'Yapısal budama', unstructured: 'Yapısal olmayan budama' };
+
+const TR_CLASS = {
+  'No Finding': 'Bulgu Yok', 'Enlarged Cardiomediastinum': 'Genişlemiş Kardiyomediastinum', 'Cardiomegaly': 'Kardiyomegali',
+  'Lung Opacity': 'Akciğer Opasitesi', 'Lung Lesion': 'Akciğer Lezyonu', 'Edema': 'Ödem', 'Consolidation': 'Konsolidasyon',
+  'Pneumonia': 'Pnömoni', 'Atelectasis': 'Atelektazi', 'Pneumothorax': 'Pnömotoraks', 'Pleural Effusion': 'Plevral Efüzyon',
+  'Pleural Other': 'Diğer Plevral Bulgular', 'Fracture': 'Kırık', 'Support Devices': 'Destek Cihazları'
+};
+const cn = c => `${TR_CLASS[c] || c} (${c})`;
+const LOW_SUPPORT = ['Lung Lesion', 'Pleural Other'];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x, d = 2) => (x === null || x === undefined || Number.isNaN(x)) ? '—' : Number(x).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const acc = m => DATA.accuracy.find(r => r.model === m);
+const off = (d, m) => DATA.offline[d].find(r => r.model === m);
+const p3 = (dev, model, gc, llm) => DATA.phase3.find(r => r.device === dev && r.model === model && r.include_gradcam === gc && r.generate_report === llm);
+const charts = {};
+
+function chartDefaults() {
+  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = css('--text-2');
+  Chart.defaults.borderColor = css('--grid');
+  Chart.defaults.plugins.tooltip.backgroundColor = document.documentElement.classList.contains('dark') ? '#030712' : '#0f172a';
+  Chart.defaults.plugins.tooltip.padding = 10;
+  Chart.defaults.plugins.tooltip.cornerRadius = 8;
+  Chart.defaults.plugins.legend.labels.boxWidth = 10;
+  Chart.defaults.plugins.legend.labels.boxHeight = 10;
+  Chart.defaults.plugins.legend.labels.useBorderRadius = true;
+  Chart.defaults.plugins.legend.labels.borderRadius = 2;
+  Chart.defaults.maintainAspectRatio = false;
+}
+function mk(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart(document.getElementById(id), cfg); }
+const barStyle = { borderRadius: 4, borderSkipped: 'start', borderWidth: 0, maxBarThickness: 28 };
+const segBtn = (key, val, label, pressed) => `<button class="seg-btn px-3 py-1.5 border-r last:border-r-0 border-slate-300 dark:border-ink-800" data-${key}="${val}" aria-pressed="${pressed}">${label}</button>`;
+function bindSeg(container, key, onPick) {
+  container.querySelectorAll(`[data-${key}]`).forEach(b => b.addEventListener('click', () => {
+    container.querySelectorAll(`[data-${key}]`).forEach(x => x.setAttribute('aria-pressed', 'false'));
+    b.setAttribute('aria-pressed', 'true'); onPick(b.dataset[key]);
+  }));
+}
+
+/* ======================= STATE ======================= */
+const state = { p1Dev: 'dgxspark', parDev: 'dgxspark', p2Mode: 'pct', p2Dev: 'dgxspark', p3Dev: 'dgxspark', bridge: 'b64', step: 0, caseIdx: 0, sortK: null, sortDir: 1 };
+
+/* ======================= 1. KPI ======================= */
+function renderKPIs() {
+  const base = acc('baseline_densenet121.onnx'), s60 = acc('structured_60.onnx');
+  const red = (1 - s60.size_mb / base.size_mb) * 100;
+  const dgx = off('dgxspark', 'structured_60.onnx');
+  const cards = [
+    { big: '%' + fmt(red, 1), title: 'Model boyutunda azalma', sub: `${fmt(base.size_mb)} MB → ${fmt(s60.size_mb)} MB · <span class="font-mono">structured_60.onnx</span>`, foot: `AUROC ${fmt(base.mean_auroc, 4)} → ${fmt(s60.mean_auroc, 4)}` },
+    { big: fmt(dgx.p50_ms) + ' ms', title: 'Saf çıkarım (p50) · DGX Spark GB10', sub: `${fmt(dgx.fps, 1)} FPS · CUDA Execution Provider`, foot: 'structured_60 · batch = 1' },
+    { big: '4', title: 'Test edilen donanım platformu', sub: 'Raspberry Pi 4 · Masaüstü CPU · RTX 3080 · DGX Spark GB10', foot: '3 fazlı gecikme protokolü' },
+    { big: '%100', title: 'Kurum içi (on-premise) raporlama', sub: 'Çevrimdışı <span class="font-mono">qwen3.5:9b</span> · bulut API yok', foot: 'Hasta verisi kurum dışına çıkmaz (KVKK açısından veri yerelliği)' }
+  ];
+  document.getElementById('kpis').innerHTML = cards.map(c => `
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="text-3xl md:text-4xl font-extrabold tracking-tight text-sky-600 dark:text-sky-400 num">${c.big}</div>
+      <div class="mt-2 font-semibold">${c.title}</div>
+      <div class="mt-1 text-sm text-slate-600 dark:text-slate-400">${c.sub}</div>
+      <div class="mt-3 pt-3 border-t border-slate-100 dark:border-ink-800 text-xs text-slate-500 dark:text-slate-400 num">${c.foot}</div>
+    </div>`).join('');
+}
+
+/* ======================= 2. MİMARİ ======================= */
+function renderStep() {
+  const th = DATA.thresholds.thresholds;
+  const thList = Object.entries(th).map(([k, v]) => `<span class="inline-block px-2 py-0.5 m-0.5 rounded bg-slate-100 dark:bg-ink-800 text-xs">${esc(cn(k))}: <span class="font-mono">${fmt(v)}</span>${v === 0.5 ? ' *' : ''}</span>`).join('');
+  const fallback = Object.entries(th).filter(([, v]) => v === 0.5).map(([k]) => esc(TR_CLASS[k]));
+  const details = [
+    `<div class="font-semibold">Adım 1 · Uç ONNX çıkarımı ve kalibre eşikler</div>
+     <ul class="mt-2 list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-300">
+       <li>Girdi: 224×224 RGB, ImageNet ortalama/std normalizasyonu, NCHW. Çıktı: 14 logit (<code class="font-mono">logits</code>), sigmoid istemci kodunda uygulanır.</li>
+       <li>ONNX Runtime önce CUDA EP'yi dener, yoksa CPU EP'ye düşer. Aynı model dosyası dört donanımda değişmeden çalışır.</li>
+       <li>Her sınıf için eşik, doğrulama kümesinde 0.10–0.88 aralığında 0.02 adımla taranarak F1'i en büyükleyen değer olarak seçilmiştir (<code class="font-mono">results/thresholds.json</code>, model: ${esc(DATA.thresholds.model)}, ort. Optimal F1 = ${fmt(DATA.thresholds.mean_opt_f1, 4)}).</li>
+       <li>Eşikler, ölçümlerin raporlandığı doğrulama kümesinde seçilmiştir (bkz. Yöntem bölümündeki sınırlılık notu).</li>
+     </ul><div class="mt-3">${thList}</div>
+     <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">* 0,50, taramada F1 &gt; 0 sağlayan hiçbir eşik bulunamadığında kullanılan varsayılan değerdir (<span class="font-mono">evaluate.py</span>). ${fallback.join(', ')} sınıflarında bu değerin görülmesi, bu sınıflarda Optimal F1'in büyük olasılıkla 0 olduğunu ve 14 sınıflık ortalamayı aşağı çektiğini gösterir.</p>`,
+    `<div class="font-semibold">Adım 2 · Grad-CAM uzamsal-metin köprüsü</div>
+     <ul class="mt-2 list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-300">
+       <li>Budanmamış PyTorch temel modelinde <code class="font-mono">densenet.features.norm5</code> katmanına <code class="font-mono">register_forward_hook</code> ile aktivasyon ve gradyan kancası takılır.</li>
+       <li>Isı haritası [0, 1] aralığına normalize edilir; <strong>≥ 0.6</strong> olan pikseller “yüksek aktivasyon alanı” kabul edilir.</li>
+       <li>Bu alanın ağırlık merkezi radyolojik konvansiyona göre (görüntünün sağı = hastanın solu) hemitoraks (sağ / sol / merkezi mediastinal) ve zon (üst-apikal / orta-hiler / alt-bazal) etiketine çevrilir; alanın yüzdesi de eklenir.</li>
+       <li>Örnek çıktı: <span class="font-mono text-xs">“${esc(DATA.cases[2].result.gradcam_region)}”</span></li>
+     </ul>`,
+    `<div class="font-semibold">Adım 3 · Kurum içi qwen3.5:9b ile birleşik istem (joint prompt)</div>
+     <ul class="mt-2 list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-300">
+       <li>Eşik üstü bulgular, en yüksek olasılıklı ilk 3 sınıf ve Grad-CAM zon metni tek bir istemde birleştirilerek OpenAI uyumlu yerel uç noktaya (Ollama) gönderilir.</li>
+       <li>Rapor üç bölümden oluşur: <em>Bulgular</em> · <em>Grad-CAM Anatomik Korelasyon</em> · <em>Klinik Yorum ve Öneri</em>.</li>
+       <li>LLM bölgeyi “görmez”, ölçülmüş konumu metin olarak alır. Amaç, modelin anatomik konum uydurması (uzamsal halüsinasyon) riskini azaltmaktır; bu etki henüz nicel olarak ölçülmemiştir.</li>
+       <li>LLM ulaşılamazsa API çökmez, <code class="font-mono">status: "unavailable"</code> döner. Model DGX Spark üzerinde çalışır; veri kurum dışına çıkmaz.</li>
+     </ul>`
+  ];
+  document.getElementById('stepDetail').innerHTML = details[state.step];
+}
+function renderBridge() {
+  const std = p3('dgxspark', 'structured_60.onnx', false, false), gc = p3('dgxspark', 'structured_60.onnx', true, false);
+  const dClient = gc.client_e2e_mean_ms - std.client_e2e_mean_ms;
+  const dNet = gc.network_mean_ms - std.network_mean_ms;
+  const dSrv = gc.server_total_mean_ms - std.server_total_mean_ms;
+  const b64 = state.bridge === 'b64';
+  const left = b64 ? `
+    <div class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-900/10 p-4">
+      <div class="font-semibold">🖼️ Base64 JPEG ısı haritası yanıtı</div>
+      <ul class="mt-2 list-disc pl-5 space-y-1">
+        <li>Sunucu ısı haritasını röntgenle bindirip JPEG olarak sıkıştırır (<span class="font-mono text-xs">cv2.imencode('.jpg')</span>), Base64 ile kodlar ve JSON yanıtına gömer; istemci bunu çözüp çizer.</li>
+        <li>Ölçüm (DGX Spark, structured_60): istemci E2E <strong class="num">${fmt(std.client_e2e_mean_ms)} → ${fmt(gc.client_e2e_mean_ms)} ms</strong> (<strong class="num">+${fmt(dClient)} ms</strong>, ~${fmt(gc.client_e2e_mean_ms / std.client_e2e_mean_ms, 1)}×).</li>
+        <li>Bu fark Grad-CAM hesaplaması + JPEG/Base64 kodlama + aktarımın toplamıdır.</li>
+        <li>Görüntü bir LLM'e doğrudan verilemez. Metin LLM'i konumu tahmin etmek zorunda kalırsa anatomik halüsinasyon riski doğar.</li>
+      </ul>
+    </div>` : `
+    <div class="rounded-xl border border-emerald-300 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-900/10 p-4">
+      <div class="font-semibold">📝 Uzamsal-metin köprüsü</div>
+      <ul class="mt-2 list-disc pl-5 space-y-1">
+        <li>Isı haritası sunucuda kalır; yalnızca ~100 baytlık zon metni döner: <span class="font-mono text-xs">“${esc(DATA.cases[0].result.gradcam_region)}”</span></li>
+        <li>JPEG kodlama, Base64 şişmesi (~%33) ve görüntü aktarımı yükü ortadan kalkar.</li>
+        <li>LLM konumu tahmin etmez, ölçülmüş konumu metin olarak alır. Amaç uzamsal halüsinasyon riskini azaltmaktır (nicel olarak ölçülmedi).</li>
+        <li>Grad-CAM hesaplaması yine yapılır; bu nedenle +${fmt(dClient)} ms'nin tamamı değil, yalnızca kodlama + aktarım payı kazanılır (ayrı ölçülmedi).</li>
+      </ul>
+    </div>`;
+  const zoneBytes = DATA.cases.map(c => new TextEncoder().encode(c.result.gradcam_region).length);
+  const devRows = ['dgxspark', 'rtx3080', 'rpi4'].map(d => {
+    const a = p3(d, 'structured_60.onnx', false, false), g = p3(d, 'structured_60.onnx', true, false);
+    return `<tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[d])}"></span>${DEV_LABEL[d]}</td><td class="text-right">${fmt(a.client_e2e_mean_ms)}</td><td class="text-right">${fmt(g.client_e2e_mean_ms)}</td><td class="text-right font-semibold">+${fmt(g.client_e2e_mean_ms - a.client_e2e_mean_ms)}</td></tr>`;
+  }).join('');
+  const devSrc = ['dgxspark', 'rtx3080', 'rpi4'].flatMap(d => [p3(d, 'structured_60.onnx', false, false).source, p3(d, 'structured_60.onnx', true, false).source]).map(f => 'results/' + f).join(', ');
+  const item = (n, title, before, after) => `
+        <li class="rounded-lg border border-slate-200 dark:border-ink-800 p-3">
+          <div class="text-xs font-semibold text-sky-600 dark:text-sky-400">${n}. ${title}</div>
+          <div class="mt-1.5 grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
+            <div class="text-slate-600 dark:text-slate-400">${before}</div><div class="text-slate-400" aria-hidden="true">→</div><div class="font-medium">${after}</div>
+          </div>
+        </li>`;
+  const right = b64 ? `
+    <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4">
+      <div class="font-semibold">Ölçülen Değerler — Base64 JPEG Modu (DGX Spark · structured_60)</div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Ortalama, ${gc.num_requests} istek · Kaynak: results/${std.source}, results/${gc.source}</p>
+      <table class="mt-2 w-full text-sm num">
+        <thead class="text-left text-slate-500 dark:text-slate-400"><tr><th class="py-1">Metrik</th><th class="text-right">Standart</th><th class="text-right">Grad-CAM</th><th class="text-right">Fark</th></tr></thead>
+        <tbody>
+          <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1">İstemci E2E (ms)</td><td class="text-right">${fmt(std.client_e2e_mean_ms)}</td><td class="text-right">${fmt(gc.client_e2e_mean_ms)}</td><td class="text-right font-semibold">+${fmt(dClient)}</td></tr>
+          <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1">İstemci − sunucu (ms)</td><td class="text-right">${fmt(std.network_mean_ms)}</td><td class="text-right">${fmt(gc.network_mean_ms)}</td><td class="text-right">+${fmt(dNet)}</td></tr>
+          <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1">Sunucu <span class="font-mono text-xs">total_server_ms</span></td><td class="text-right">${fmt(std.server_total_mean_ms)}</td><td class="text-right">${fmt(gc.server_total_mean_ms)}</td><td class="text-right">+${fmt(dSrv)}</td></tr>
+        </tbody>
+      </table>
+      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Sunucu tarafındaki +${fmt(dSrv)} ms, Grad-CAM'i içermez (zamanlayıcı Grad-CAM'den önce durur); ölçüm gürültüsü düzeyindedir.</p>
+    </div>` : `
+    <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4">
+      <div class="font-semibold">Mimari ve Veri Yükü Kazanımı</div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Üç Faz 3 donanımında (DGX Spark, RTX 3080, Raspberry Pi 4) aynı API kodu çalışır; aşağıdaki farklar donanımdan bağımsızdır.</p>
+      <ol class="mt-3 space-y-2">
+        ${item(1, 'Ağ Yanıt Yükü (Payload)', 'Base64 kodlu JPEG ısı haritası görüntüsü (onlarca KB)', `~100 bayt yapılandırılmış JSON zon metni <span class="text-xs text-slate-500 dark:text-slate-400 num">(3 örnek vakada ${Math.min(...zoneBytes)}–${Math.max(...zoneBytes)} bayt, UTF-8)</span>`)}
+        ${item(2, 'Kaldırılan İşlemler', 'Isı haritası bindirme, JPEG sıkıştırma, Base64 kodlama (sunucu) ve çözme (istemci)', 'Tamamen devre dışı; yalnızca Grad-CAM matris hesabı kalır <span class="text-xs text-slate-500 dark:text-slate-400">(izole süresi ayrı bir CSV olarak ölçülmedi)</span>')}
+        ${item(3, 'LLM Uzamsal Bağlamı', 'Görsel olmadan konum tahmini (halüsinasyon riski)', 'Eşik (≥ 0,6) üzeri deterministik anatomik bölge etiketi')}
+      </ol>
+      <div class="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">Bağlam: Grad-CAM modunun ölçülen toplam ek yükü (structured_60, istemci E2E, ms)</div>
+      <table class="mt-1 w-full text-sm num">
+        <thead class="text-left text-slate-500 dark:text-slate-400"><tr><th class="py-1">Donanım</th><th class="text-right">Standart</th><th class="text-right">Grad-CAM</th><th class="text-right">Fark</th></tr></thead>
+        <tbody>${devRows}</tbody>
+      </table>
+      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Fark; Grad-CAM hesabı + JPEG/Base64 kodlama + aktarımın toplamıdır ve metin köprüsünün kazancı için yalnızca bir <em>üst sınırdır</em>. Grad-CAM hesabı köprüde de yapıldığından kazanç bu farkın bir kısmıdır; bileşenlerin payı ayrıca ölçülmemiştir. Kaynak: ${devSrc}</p>
+    </div>`;
+  document.getElementById('bridgeBody').innerHTML = left + right;
+}
+
+/* ======================= 3. FAZ 1 ======================= */
+function p1Rows() {
+  return MODELS.map(m => { const a = acc(m), o = off(state.p1Dev, m); return { model: m, size_mb: a.size_mb, mean_auroc: a.mean_auroc, delta_auroc: a.delta_auroc, chexpert5_mean_auroc: a.chexpert5_mean_auroc, mean_opt_f1: a.mean_opt_f1, p50_ms: o.p50_ms, p95_ms: o.p95_ms, fps: o.fps }; });
+}
+function renderP1() {
+  const d = state.p1Dev;
+  document.getElementById('p1DevName').textContent = DEV_LABEL[d];
+  document.getElementById('p1TblDev').textContent = DEV_LABEL[d];
+  document.getElementById('p1Src').textContent = `results/offline_benchmark_${d}.csv`;
+  const labels = MODELS.map(m => SHORT[m]);
+  mk('chSize', {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Boyut (MB)', data: MODELS.map(m => acc(m).size_mb), backgroundColor: MODELS.map(m => css(FAM_VAR[family(m)])), ...barStyle }] },
+    options: {
+      plugins: { legend: { display: true, labels: { generateLabels: () => ['baseline', 'structured', 'unstructured'].map(f => ({ text: FAM_LABEL[f], fillStyle: css(FAM_VAR[f]), strokeStyle: 'transparent', fontColor: css('--text-2') })) } },
+        tooltip: { callbacks: { title: i => MODEL_LABEL[MODELS[i[0].dataIndex]], label: c => ` ${fmt(c.raw)} MB · AUROC ${fmt(acc(MODELS[c.dataIndex]).mean_auroc, 4)}` } } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'MB' } }, x: { grid: { display: false } } }
+    }
+  });
+  mk('chLat', {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label: 'p50', data: MODELS.map(m => off(d, m).p50_ms), backgroundColor: css('--s1'), ...barStyle },
+      { label: 'p95', data: MODELS.map(m => off(d, m).p95_ms), backgroundColor: css('--s2'), ...barStyle }] },
+    options: {
+      plugins: { tooltip: { callbacks: { title: i => MODEL_LABEL[MODELS[i[0].dataIndex]], label: c => ` ${c.dataset.label}: ${fmt(c.raw)} ms`, afterBody: i => `FPS: ${fmt(off(d, MODELS[i[0].dataIndex]).fps, 1)}` } } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'ms' } }, x: { grid: { display: false } } }
+    }
+  });
+  // notes
+  const b = off(d, 'baseline_densenet121.onnx'), s60 = off(d, 'structured_60.onnx'), s40 = off(d, 'structured_40.onnx'), s20 = off(d, 'structured_20.onnx');
+  const u = ['unstructured_20.onnx', 'unstructured_40.onnx', 'unstructured_60.onnx'].map(m => off(d, m));
+  document.getElementById('unsSize').textContent = `${fmt(acc('unstructured_60.onnx').size_mb)} MB`;
+  document.getElementById('unsNote').innerHTML = `${DEV_LABEL[d]}: temel model p50 <strong class="num">${fmt(b.p50_ms)} ms</strong>; yapısal olmayan %20 / %40 / %60 p50 <strong class="num">${u.map(x => fmt(x.p50_ms)).join(' / ')} ms</strong>.`;
+  const spd = b.p50_ms / s60.p50_ms;
+  document.getElementById('s60Note').innerHTML = `Boyut <strong class="num">${fmt(acc('baseline_densenet121.onnx').size_mb)} → ${fmt(acc('structured_60.onnx').size_mb)} MB</strong>; ${DEV_LABEL[d]} üzerinde p50 <strong class="num">${fmt(b.p50_ms)} → ${fmt(s60.p50_ms)} ms</strong> (<strong class="num">${fmt(spd, 2)}×</strong> hızlanma), AUROC kaybı <strong class="num">${fmt(acc('structured_60.onnx').delta_auroc, 4)}</strong>.`;
+  const notes = {
+    rpi4: `Bellek bant genişliği kısıtlı ARM CPU'da kazanç budama oranıyla neredeyse doğrusal ölçeklenir: S-20 ${fmt(s20.p50_ms)} ms, S-40 ${fmt(s40.p50_ms)} ms, S-60 ${fmt(s60.p50_ms)} ms.`,
+    desktop_cpu: `Gözlem: masaüstü CPU'da S-20 (${fmt(s20.p50_ms)} ms) temel modelden (${fmt(b.p50_ms)} ms) yavaştır; düzensiz kanal sayıları vektörleştirilmiş çekirdeklerin verimini düşürebilir. Kazanç %40'tan itibaren belirginleşir.`,
+    rtx3080: `Gözlem: RTX 3080'de S-60 (${fmt(s60.p50_ms)} ms) S-40'tan (${fmt(s40.p50_ms)} ms) hızlı değildir. Küçük modelde GPU çekirdek başlatma ve senkronizasyon yükünün baskın olması muhtemeldir (ayrıca profillenmedi); S-20 (${fmt(s20.p50_ms)} ms) ise temelden yavaştır.`,
+    dgxspark: `DGX Spark'ta tüm modeller 4 ms'nin altındadır; S-60 en hızlı modeldir (${fmt(s60.fps, 1)} FPS). S-20 (${fmt(s20.p50_ms)} ms) temelden biraz yavaştır.`
+  };
+  document.getElementById('gpuNote').textContent = notes[d];
+  renderP1Table();
+  renderCal();
+}
+function renderCal() {
+  const d = state.p1Dev;
+  document.getElementById('calDevName').textContent = DEV_LABEL[d];
+  document.getElementById('calSrc').textContent = `results/offline_benchmark_${d}.csv`;
+  mk('chCal', {
+    type: 'bar',
+    data: { labels: MODELS.map(m => SHORT[m]), datasets: [
+      { label: 'F1 @ 0,5 (sabit eşik)', data: MODELS.map(m => off(d, m).f1_at_05), backgroundColor: css('--s1'), ...barStyle },
+      { label: 'Optimal F1 (kalibre eşik)', data: MODELS.map(m => off(d, m).mean_opt_f1), backgroundColor: css('--s2'), ...barStyle }] },
+    options: {
+      plugins: { tooltip: { callbacks: { title: i => MODEL_LABEL[MODELS[i[0].dataIndex]], label: c => ` ${c.dataset.label}: ${fmt(c.raw, 4)}`,
+        afterBody: i => { const o = off(d, MODELS[i[0].dataIndex]); return `Göreli kazanç: +%${fmt((o.mean_opt_f1 / o.f1_at_05 - 1) * 100, 1)}`; } } } },
+      scales: { y: { beginAtZero: true, max: 0.5, title: { display: true, text: 'Ortalama F1 (14 sınıf)' }, ticks: { stepSize: 0.1, callback: v => fmt(v, 1) } }, x: { grid: { display: false } } }
+    }
+  });
+  const o = off(d, 'structured_60.onnx'), ob = off(d, 'baseline_densenet121.onnx');
+  const gains = MODELS.map(m => off(d, m).mean_opt_f1 / off(d, m).f1_at_05 - 1);
+  document.getElementById('calNote').innerHTML = `<div class="font-bold">Eşik kalibrasyonu ölçülebilir bir kazanç sağlar</div>
+    <p class="mt-2">${DEV_LABEL[d]} ölçümünde structured_60 için ortalama F1, sabit 0,5 eşiğinde <strong class="num">${fmt(o.f1_at_05, 4)}</strong> iken sınıf bazlı eşiklerle <strong class="num">${fmt(o.mean_opt_f1, 4)}</strong> olur (<strong class="num">+%${fmt((o.mean_opt_f1 / o.f1_at_05 - 1) * 100, 1)}</strong> göreli). Temel modelde ${fmt(ob.f1_at_05, 4)} → ${fmt(ob.mean_opt_f1, 4)}. Yedi modelde göreli kazanç %${fmt(Math.min(...gains) * 100, 1)}–%${fmt(Math.max(...gains) * 100, 1)} aralığındadır.</p>
+    <p class="mt-2">CheXpert'te çoğu sınıf dengesizdir; sabit 0,5 eşiği nadir sınıflarda neredeyse hiç pozitif üretmez. Bu yüzden API, <span class="font-mono">results/thresholds.json</span> içindeki kalibre eşikleri kullanır.</p>
+    <p class="mt-2 text-xs text-slate-600 dark:text-slate-400">⚠️ Eşikler raporlandıkları doğrulama kümesinde seçildiğinden kazanç iyimser bir üst sınırdır.</p>`;
+}
+function renderP1Table() {
+  let rows = p1Rows();
+  if (state.sortK) rows.sort((a, b) => { const x = a[state.sortK], y = b[state.sortK]; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * state.sortDir; });
+  const best = k => Math.max(...rows.map(r => r[k])), low = k => Math.min(...rows.map(r => r[k]));
+  const hi = (r, k, isMax) => (isMax ? r[k] === best(k) : r[k] === low(k)) ? 'font-bold text-sky-700 dark:text-sky-300' : '';
+  document.querySelector('#p1Table tbody').innerHTML = rows.map(r => `
+    <tr class="border-b border-slate-100 dark:border-ink-800 ${r.model === 'structured_60.onnx' ? 'bg-sky-50/70 dark:bg-sky-900/10' : ''}">
+      <td class="py-2 pr-3"><span class="swatch mr-2" style="background:${css(FAM_VAR[family(r.model)])}"></span>${MODEL_LABEL[r.model]} <span class="text-xs text-slate-400 font-mono">${r.model}</span></td>
+      <td class="py-2 pr-3 text-right ${hi(r, 'size_mb', false)}">${fmt(r.size_mb)}</td>
+      <td class="py-2 pr-3 text-right ${hi(r, 'mean_auroc', true)}">${fmt(r.mean_auroc, 4)}</td>
+      <td class="py-2 pr-3 text-right">${r.delta_auroc > 0 ? '+' : ''}${fmt(r.delta_auroc, 4)}</td>
+      <td class="py-2 pr-3 text-right ${hi(r, 'chexpert5_mean_auroc', true)}">${fmt(r.chexpert5_mean_auroc, 4)}</td>
+      <td class="py-2 pr-3 text-right ${hi(r, 'mean_opt_f1', true)}">${fmt(r.mean_opt_f1, 4)}</td>
+      <td class="py-2 pr-3 text-right ${hi(r, 'p50_ms', false)}">${fmt(r.p50_ms)}</td>
+      <td class="py-2 pr-3 text-right ${hi(r, 'p95_ms', false)}">${fmt(r.p95_ms)}</td>
+      <td class="py-2 pr-3 text-right ${hi(r, 'fps', true)}">${fmt(r.fps, 1)}</td>
+    </tr>`).join('');
+  document.querySelectorAll('#p1Table th.sortable').forEach(th => th.setAttribute('aria-sort', th.dataset.k === state.sortK ? (state.sortDir === 1 ? 'ascending' : 'descending') : 'none'));
+}
+function renderPerClass() {
+  const cls = DATA.classes;
+  const dark = document.documentElement.classList.contains('dark');
+  // tek renk (mavi) sıralı ölçek; 0.5 → açık, 1.0 → koyu
+  const ramp = ['#cce3fd', '#b6d5f8', '#9dc8f7', '#84b9f3', '#6aabf1', '#519ced', '#338ced', '#257de0', '#2370cd', '#1b64be', '#1757ac', '#0f4a96'];
+  const shade = v => { if (v === null) return ''; const t = Math.max(0, Math.min(1, (v - 0.5) / 0.5)); const i = Math.round(t * (ramp.length - 1)); const fg = i >= 6 ? '#fff' : '#0f172a'; return `background:${ramp[i]};color:${fg}`; };
+  let h = `<thead><tr class="text-left text-slate-500 dark:text-slate-400"><th class="py-1 pr-2">Sınıf</th>${MODELS.map(m => `<th class="py-1 px-1 text-right">${SHORT[m]}</th>`).join('')}</tr></thead><tbody>`;
+  cls.forEach(c => {
+    h += `<tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 pr-2 whitespace-nowrap">${esc(cn(c))}${LOW_SUPPORT.includes(c) ? ' <span title="Az pozitif örnek; AUROC oynak">†</span>' : ''}</td>${MODELS.map(m => { const v = DATA.per_class[m][c]; return `<td class="py-1 px-1 text-right" style="${shade(v)}" title="${esc(cn(c))} · ${SHORT[m]}: ${v === null ? 'hesaplanamadı' : fmt(v, 4)}">${v === null ? '—' : fmt(v, 3)}</td>`; }).join('')}</tr>`;
+  });
+  document.getElementById('pcTable').innerHTML = h + '</tbody>';
+  renderClassInsights();
+}
+function meanAuc(m, exclude = []) {
+  const v = DATA.classes.filter(c => !exclude.includes(c)).map(c => DATA.per_class[m][c]).filter(x => x !== null);
+  return v.reduce((a, b) => a + b, 0) / v.length;
+}
+function renderClassInsights() {
+  const pc = DATA.per_class, B = 'baseline_densenet121.onnx', S = 'structured_60.onnx';
+  const range = c => { const v = MODELS.map(m => pc[m][c]); return [Math.min(...v), Math.max(...v)]; };
+  const [llLo, llHi] = range('Lung Lesion'), [poLo, poHi] = range('Pleural Other');
+  const card = (tone, title, body) => `<div class="rounded-2xl border p-5 leading-relaxed ${tone}"><div class="font-bold">${title}</div><p class="mt-2">${body}</p></div>`;
+  const ptxDrop = MODELS.filter(m => m.startsWith('structured')).map(m => `${SHORT[m]} ${fmt(pc[m]['Pneumothorax'], 3)}`).join(', ');
+  document.getElementById('classCallouts').innerHTML =
+    card('border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-900/10', '🚨 Kritik sınıfta kayıp: Pnömotoraks',
+      `Acil müdahale gerektiren Pnömotoraks'ta AUROC temel modelde <strong class="num">${fmt(pc[B]['Pneumothorax'], 4)}</strong> iken structured_60'ta <strong class="num">${fmt(pc[S]['Pneumothorax'], 4)}</strong>'tür (${ptxDrop}). Ortalama AUROC kaybı (${fmt(acc(S).delta_auroc, 4)}) bu düşüşü gizler; klinik kullanım öncesi sınıf bazlı kabul ölçütü gerekir.`) +
+    card('border-emerald-300 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-900/10', '✅ CheXpert-5 sınıflarında kayıp yok',
+      `Literatürde standart kabul edilen 5 sınıfta (Atelektazi, Kardiyomegali, Konsolidasyon, Ödem, Plevral Efüzyon) structured_60 ortalama AUROC'u <strong class="num">${fmt(acc(S).chexpert5_mean_auroc, 4)}</strong>'tür; temel model <strong class="num">${fmt(acc(B).chexpert5_mean_auroc, 4)}</strong>. Model %83,7 küçülürken ana sınıflarda performansını korumuştur.`) +
+    card('border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15', '⚠️ Az örnekli sınıflar ortalamayı oynatır',
+      `Akciğer Lezyonu AUROC'u yedi model arasında <strong class="num">${fmt(llLo, 3)}–${fmt(llHi, 3)}</strong>, Diğer Plevral Bulgular <strong class="num">${fmt(poLo, 3)}–${fmt(poHi, 3)}</strong> aralığında değişir. Bu genişlik, doğrulama kümesinde bu sınıfların pozitif örneğinin çok az olduğunu düşündürür (pozitif sayısı bu panelde doğrulanmamıştır).`);
+  const rows = MODELS.map(m => ({ m, all: meanAuc(m), ex: meanAuc(m, LOW_SUPPORT) }));
+  const rank = (k) => { const s = rows.slice().sort((a, b) => b[k] - a[k]); return m => s.findIndex(r => r.m === m) + 1; };
+  const rAll = rank('all'), rEx = rank('ex');
+  document.getElementById('sensTable').innerHTML = `
+    <thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr>
+      <th class="py-2 pr-3">Model</th><th class="py-2 pr-3 text-right">Ort. AUROC (13 sınıf)</th><th class="py-2 pr-3 text-right">Sıra</th>
+      <th class="py-2 pr-3 text-right">Akciğer Lezyonu + Diğer Plevral hariç (11 sınıf)</th><th class="py-2 pr-3 text-right">Sıra</th><th class="py-2 pr-3 text-right">Sıra değişimi</th></tr></thead>
+    <tbody>${rows.map(r => { const dr = rAll(r.m) - rEx(r.m); return `<tr class="border-b border-slate-100 dark:border-ink-800">
+      <td class="py-1.5 pr-3"><span class="swatch mr-2" style="background:${css(FAM_VAR[family(r.m)])}"></span>${MODEL_LABEL[r.m]}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.all, 4)}</td><td class="py-1.5 pr-3 text-right">${rAll(r.m)}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.ex, 4)}</td><td class="py-1.5 pr-3 text-right">${rEx(r.m)}</td>
+      <td class="py-1.5 pr-3 text-right ${dr > 0 ? 'text-emerald-600 dark:text-emerald-400' : dr < 0 ? 'text-rose-600 dark:text-rose-400' : ''}">${dr > 0 ? '▲ ' + dr : dr < 0 ? '▼ ' + (-dr) : '—'}</td></tr>`; }).join('')}</tbody>`;
+  const u40 = rows.find(r => r.m === 'unstructured_40.onnx'), s40 = rows.find(r => r.m === 'structured_40.onnx');
+  document.getElementById('sensNote').innerHTML = `Yalnızca iki sınıf çıkarıldığında sıralama belirgin biçimde değişir: yapısal olmayan %40 ${rAll(u40.m)}. sıradan ${rEx(u40.m)}. sıraya, yapısal %40 ise ${rAll(s40.m)}. sıradan ${rEx(s40.m)}. sıraya geçer. Bu nedenle ortalama AUROC'taki küçük farklar istatistiksel olarak sağlam değildir; CheXpert-5 ve sınıf bazlı sonuçlarla birlikte yorumlanmalıdır. Değerler results/per_class_auroc.csv'den hesaplanmıştır (13 sınıf ortalaması accuracy_summary.csv ile aynıdır).`;
+}
+
+/* ======================= 4. DONANIM ======================= */
+function renderCross() {
+  mk('chCross', {
+    type: 'bar',
+    data: { labels: MODELS.map(m => SHORT[m]), datasets: DEVICES.map(d => ({ label: DEV_LABEL[d], data: MODELS.map(m => off(d, m).p50_ms), backgroundColor: css(DEV_VAR[d]), ...barStyle, maxBarThickness: 18 })) },
+    options: {
+      plugins: { tooltip: { callbacks: { title: i => MODEL_LABEL[MODELS[i[0].dataIndex]], label: c => ` ${c.dataset.label}: ${fmt(c.raw)} ms · ${fmt(off(DEVICES[c.datasetIndex], MODELS[c.dataIndex]).fps, 1)} FPS` } } },
+      scales: { y: { type: 'logarithmic', min: 1, title: { display: true, text: 'p50 (ms, log)' }, max: 500, ticks: { callback: v => [1, 2, 5, 10, 20, 50, 100, 200, 500].includes(v) ? v : '' } }, x: { grid: { display: false } } }
+    }
+  });
+}
+function pareto(pts) { // düşük gecikme, yüksek AUROC
+  return pts.filter(p => !pts.some(q => q !== p && q.x <= p.x && q.y >= p.y && (q.x < p.x || q.y > p.y))).sort((a, b) => a.x - b.x);
+}
+function renderPareto() {
+  const d = state.parDev;
+  const pts = MODELS.map(m => ({ x: off(d, m).p50_ms, y: acc(m).mean_auroc, m }));
+  const front = pareto(pts);
+  const xs = pts.map(p => p.x), lo = Math.min(...xs), hi = Math.max(...xs), useLog = hi / lo > 3, pad = (hi - lo) * 0.08;
+  const fastest = pts.reduce((a, b) => (b.x < a.x ? b : a));
+  document.getElementById('parNote').innerHTML = `Bu donanımda en düşük gecikmeli model: <strong>${MODEL_LABEL[fastest.m]}</strong> (${fmt(fastest.x)} ms). Ortalama AUROC, az örnekli sınıflara çok duyarlı olduğundan (bkz. Faz 1 duyarlılık analizi) sınır üzerindeki küçük AUROC farkları kesin bir üstünlük olarak yorumlanmamalıdır. Yapısal %60 en küçük modeldir (${fmt(acc('structured_60.onnx').size_mb)} MB) ve CheXpert-5 AUROC'unu korur.`;
+  document.getElementById('parDevName').textContent = DEV_LABEL[d];
+  document.getElementById('parList').innerHTML = front.map(p => `<li class="flex justify-between gap-2"><span><span class="swatch mr-2" style="background:${css(FAM_VAR[family(p.m)])}"></span>${MODEL_LABEL[p.m]}</span><span class="num text-slate-500 dark:text-slate-400">${fmt(p.x)} ms · ${fmt(p.y, 4)}</span></li>`).join('');
+  const fams = ['baseline', 'structured', 'unstructured'];
+  mk('chPareto', {
+    type: 'scatter',
+    data: { datasets: [
+      { label: 'Pareto sınırı', data: front.map(p => ({ x: p.x, y: p.y })), showLine: true, borderColor: css('--text-2'), borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, fill: false, order: 2 },
+      ...fams.map(f => ({ label: FAM_LABEL[f], data: pts.filter(p => family(p.m) === f), backgroundColor: css(FAM_VAR[f]), borderColor: css('--surface'), borderWidth: 2, pointRadius: 8, pointHoverRadius: 10, order: 1 }))
+    ] },
+    options: {
+      parsing: false,
+      plugins: { tooltip: { callbacks: { label: c => c.raw.m ? ` ${MODEL_LABEL[c.raw.m]}: ${fmt(c.raw.x)} ms · AUROC ${fmt(c.raw.y, 4)} · ${fmt(acc(c.raw.m).size_mb)} MB` : ' Pareto sınırı' } } },
+      scales: {
+        x: useLog
+          ? { type: 'logarithmic', title: { display: true, text: `p50 gecikme (ms, log ölçek) — ${DEV_LABEL[d]}` }, ticks: { callback: v => [1, 2, 3, 4, 5, 10, 20, 50, 100, 200, 300, 500].includes(v) ? v : '' } }
+          : { type: 'linear', suggestedMin: Math.max(0, lo - pad), suggestedMax: hi + pad, title: { display: true, text: `p50 gecikme (ms, doğrusal ölçek) — ${DEV_LABEL[d]}` }, ticks: { maxTicksLimit: 9, callback: v => fmt(v, hi - lo < 3 ? 2 : 1) } },
+        y: { min: 0.78, max: 0.85, title: { display: true, text: 'Ortalama AUROC' }, ticks: { stepSize: 0.01, callback: v => fmt(v, 2) } }
+      }
+    },
+    plugins: [{ id: 'lbl', afterDatasetsDraw(ch) { const ctx = ch.ctx; ctx.save(); ctx.font = '11px Inter, sans-serif'; ctx.fillStyle = css('--text-2');
+      const boxes = [];
+      ch.data.datasets.forEach((ds, i) => { if (!ds.data[0] || !ds.data[0].m) return; ch.getDatasetMeta(i).data.forEach(el => boxes.push([el.x - 9, el.y + 9, 18])); });
+      ch.data.datasets.forEach((ds, i) => { if (!ds.data[0] || !ds.data[0].m) return; ch.getDatasetMeta(i).data.forEach((el, j) => {
+        const t = SHORT[ds.data[j].m], w = ctx.measureText(t).width;
+        const cands = [[el.x + 11, el.y + 4], [el.x - 11 - w, el.y + 4], [el.x - w / 2, el.y - 12], [el.x - w / 2, el.y + 20]];
+        const hit = (x, y) => boxes.some(b => x < b[0] + b[2] && x + w > b[0] && y - 11 < b[1] && y > b[1] - (b[2] === 18 ? 18 : 11));
+        const [x, y] = cands.find(([x, y]) => !hit(x, y)) || cands[0];
+        boxes.push([x, y, w]); ctx.fillText(t, x, y); }); }); ctx.restore(); } }]
+  });
+}
+function renderP2() {
+  const rows = DATA.phase2;
+  const pct = state.p2Mode === 'pct';
+  document.getElementById('p2DevWrap').classList.toggle('hidden', pct);
+  const sel = pct ? rows : rows.filter(r => r.device === state.p2Dev);
+  const labels = sel.map(r => pct ? `${DEV_LABEL[r.device]} · ${SHORT[r.model]}` : MODEL_LABEL[r.model]);
+  document.getElementById('p2Box').style.height = pct ? '460px' : '300px';
+  const comp = [
+    { k: 'inference_mean_ms', label: 'Çıkarım', v: '--s1' },
+    { k: 'io_preprocess_mean_ms', label: 'G/Ç + ön işleme', v: '--s2' },
+    { k: 'postprocess_mean_ms', label: 'Son işleme', v: '--s3' }];
+  const val = (r, k) => pct ? (r[k] / (r.io_preprocess_mean_ms + r.inference_mean_ms + r.postprocess_mean_ms) * 100) : r[k];
+  mk('chP2', {
+    type: 'bar',
+    data: { labels, datasets: comp.map(c => ({ label: c.label, data: sel.map(r => val(r, c.k)), backgroundColor: css(c.v), borderColor: css('--surface'), borderWidth: { right: 2 }, borderSkipped: false, borderRadius: 0, maxBarThickness: 24 })) },
+    options: {
+      indexAxis: 'y',
+      plugins: { tooltip: { callbacks: {
+        title: i => { const r = sel[i[0].dataIndex]; return `${DEV_LABEL[r.device]} · ${MODEL_LABEL[r.model]}`; },
+        label: c => { const r = sel[c.dataIndex], k = comp[c.datasetIndex].k; const tot = r.io_preprocess_mean_ms + r.inference_mean_ms + r.postprocess_mean_ms; return ` ${c.dataset.label}: ${fmt(r[k])} ms (%${fmt(r[k] / tot * 100, 1)})`; },
+        afterBody: i => { const r = sel[i[0].dataIndex]; return [`E2E ortalama: ${fmt(r.single_e2e_mean_ms)} ms · p50 ${fmt(r.single_e2e_p50_ms)} · p95 ${fmt(r.single_e2e_p95_ms)} · ${fmt(r.throughput_fps, 1)} FPS`, `Ön işleme medyanı: ${fmt(r.details_io_p50_ms)} ms · en yüksek: ${fmt(r.details_io_max_ms)} ms`]; } } } },
+      scales: {
+        x: { stacked: true, max: pct ? 100 : undefined, title: { display: true, text: pct ? 'E2E içindeki pay (%)' : 'ms' } },
+        y: { stacked: true, grid: { display: false }, ticks: { autoSkip: false, font: { size: 11 } } }
+      }
+    }
+  });
+  const share = (dev, m) => { const r = rows.find(x => x.device === dev && x.model === m); return r ? r.io_preprocess_mean_ms / (r.io_preprocess_mean_ms + r.inference_mean_ms + r.postprocess_mean_ms) * 100 : null; };
+  const dg = rows.find(x => x.device === 'dgxspark' && x.model === 'structured_60.onnx'), rp = rows.find(x => x.device === 'rpi4' && x.model === 'baseline_densenet121.onnx');
+  document.getElementById('p2Insight').innerHTML = `<strong>Bulgu:</strong> Hızlı GPU'larda çıkarım küçüldükçe G/Ç + ön işleme E2E sürenin önemli bir parçası hâline gelir.
+    DGX Spark structured_60'ta ön işleme <strong class="num">${fmt(dg.io_preprocess_mean_ms)} ms</strong> ile E2E'nin <strong class="num">%${fmt(share('dgxspark', 'structured_60.onnx'), 1)}</strong>'idir;
+    RTX 3080 structured_60'ta <strong class="num">%${fmt(share('rtx3080', 'structured_60.onnx'), 1)}</strong>.
+    Raspberry Pi 4 temel modelde ise yalnızca <strong class="num">%${fmt(share('rpi4', 'baseline_densenet121.onnx'), 1)}</strong> (${fmt(rp.io_preprocess_mean_ms)} / ${fmt(rp.single_e2e_mean_ms)} ms).
+    Bu nedenle GPU sunucularında bir sonraki optimizasyon hedefi model değil, JPEG çözme ve yeniden boyutlandırma adımıdır.
+    ${rows.filter(r => r.io_preprocess_mean_ms > 1.3 * r.details_io_p50_ms).map(r => `<div class="mt-2 pt-2 border-t border-sky-200 dark:border-sky-800/60">⚠️ <strong>Aykırı değer — ${DEV_LABEL[r.device]} · ${MODEL_LABEL[r.model]}:</strong> ${r.details_n} görüntünün ${r.details_io_gt15_count}'ünde ön işleme 15 ms'yi aşmıştır (en yüksek <strong class="num">${fmt(r.details_io_max_ms)} ms</strong>). Ön işleme ortalaması ${fmt(r.io_preprocess_mean_ms)} ms, medyanı ${fmt(r.details_io_p50_ms)} ms; E2E ortalaması ${fmt(r.single_e2e_mean_ms)} ms, p50'si ${fmt(r.single_e2e_p50_ms)} ms. Grafik ortalamalara dayandığından bu satırdaki G/Ç payı olduğundan yüksek görünür. Kaynak: results/${r.source.replace('summary', 'details')}</div>`).join('')}`;
+}
+
+/* ======================= 5. FAZ 3 ======================= */
+function scenarioName(r) {
+  if (r.generate_report) return 'LLM raporu';
+  return (r.include_gradcam ? 'Grad-CAM · ' : 'Standart · ') + SHORT[r.model];
+}
+function p3Rows(dev) {
+  const order = ['baseline_densenet121.onnx', 'structured_20.onnx', 'structured_40.onnx', 'structured_60.onnx'];
+  return DATA.phase3.filter(r => r.device === dev && !r.generate_report).sort((a, b) => (a.include_gradcam - b.include_gradcam) || (order.indexOf(a.model) - order.indexOf(b.model)));
+}
+function renderP3() {
+  const d = state.p3Dev, rows = p3Rows(d);
+  document.getElementById('p3DevName').textContent = DEV_LABEL[d];
+  mk('chP3', {
+    type: 'bar',
+    data: { labels: rows.map(scenarioName), datasets: [
+      { label: 'Sunucu hesaplama (total_server_ms)', data: rows.map(r => r.server_total_mean_ms), backgroundColor: css('--s1') },
+      { label: 'İstemci − sunucu (ağ / HTTP; Grad-CAM açıkken + Grad-CAM + JPEG/Base64)', data: rows.map(r => r.network_mean_ms), backgroundColor: css('--s2') }
+    ].map(ds => ({ ...ds, borderColor: css('--surface'), borderWidth: { right: 2 }, borderSkipped: false, maxBarThickness: 26 })) },
+    options: {
+      indexAxis: 'y',
+      plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: {
+        title: i => { const r = rows[i[0].dataIndex]; return `${DEV_LABEL[d]} · ${MODEL_LABEL[r.model]}${r.include_gradcam ? ' · Grad-CAM' : ''}`; },
+        label: c => ` ${c.datasetIndex === 0 ? 'Sunucu' : 'İstemci − sunucu'}: ${fmt(c.raw)} ms`,
+        afterBody: i => { const r = rows[i[0].dataIndex]; return [`İstemci E2E: ${fmt(r.client_e2e_mean_ms)} ms (p95 ${fmt(r.client_e2e_p95_ms)})`, `Çıkarım: ${fmt(r.inference_mean_ms)} ms · ${fmt(r.effective_throughput_rps)} istek/s`]; } } } },
+      scales: { x: { stacked: true, title: { display: true, text: 'ms' } }, y: { stacked: true, grid: { display: false } } }
+    }
+  });
+  // Grad-CAM vurgu kartı
+  const std = p3(d, 'structured_60.onnx', false, false), gc = p3(d, 'structured_60.onnx', true, false);
+  document.getElementById('gcHighlight').innerHTML = `
+    <div class="font-bold">🔍 Temel bulgu · Grad-CAM maliyeti nerede? (${DEV_LABEL[d]}, structured_60)</div>
+    <div class="mt-3 grid grid-cols-2 gap-3 num">
+      <div class="rounded-lg bg-white/70 dark:bg-ink-900 p-3"><div class="text-xs text-slate-500 dark:text-slate-400">Sunucu <span class="font-mono">total_server_ms</span></div><div class="text-lg font-bold">${fmt(std.server_total_mean_ms)} → ${fmt(gc.server_total_mean_ms)}</div><div class="text-xs">${gc.server_total_mean_ms - std.server_total_mean_ms >= 0 ? '+' : ''}${fmt(gc.server_total_mean_ms - std.server_total_mean_ms)} ms · Grad-CAM <strong>dahil değil</strong></div></div>
+      <div class="rounded-lg bg-white/70 dark:bg-ink-900 p-3"><div class="text-xs text-slate-500 dark:text-slate-400">İstemci E2E</div><div class="text-lg font-bold">${fmt(std.client_e2e_mean_ms)} → ${fmt(gc.client_e2e_mean_ms)}</div><div class="text-xs">+${fmt(gc.client_e2e_mean_ms - std.client_e2e_mean_ms)} ms · Grad-CAM + JPEG/Base64 + aktarım</div></div>
+    </div>
+    <p class="mt-3">Sunucu zamanlayıcısı Grad-CAM'den önce durduğu için sunucu süresindeki küçük değişim Grad-CAM'i yansıtmaz. Gerçek maliyet istemci tarafında görülür.
+    ${d === 'rpi4' ? `Raspberry Pi 4'te “istemci − sunucu” süresi ${fmt(std.network_mean_ms)} ms'den ${fmt(gc.network_mean_ms)} ms'ye çıkar: PyTorch Grad-CAM (ileri + geri geçiş) CPU'da çalışır. Bu, maliyetin ağdan değil hesaplamadan geldiğini doğrular.` : ''}
+    ${d === 'rtx3080' ? `RTX 3080'de ek süre (${fmt(gc.network_mean_ms - std.network_mean_ms)} ms) DGX Spark'a göre daha yüksektir.` : ''}</p>`;
+  // LLM kartı
+  const llm = DATA.phase3.find(r => r.generate_report);
+  const full = DATA.cases.map(c => c.result.clinical_report.latency_ms);
+  const realNet = llm.network_mean_ms - llm.llm_mean_ms;
+  document.getElementById('llmCard').innerHTML = `
+    <div class="font-bold">🧠 Çevrimdışı LLM gecikmesi (DGX Spark · qwen3.5:9b)</div>
+    <table class="mt-3 w-full text-sm num">
+      <tbody>
+        <tr><td class="py-1 text-slate-500 dark:text-slate-400">Benchmark (${llm.num_requests} istek, <span class="font-mono">max_tokens=300</span>)</td><td class="text-right font-semibold">${fmt(llm.llm_mean_ms / 1000, 2)} s</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· İstemci E2E ort. / p95</td><td class="text-right">${fmt(llm.client_e2e_mean_ms)} / ${fmt(llm.client_e2e_p95_ms)} ms</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· Sunucu (ONNX) ort.</td><td class="text-right">${fmt(llm.server_total_mean_ms)} ms</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· Gerçek ağ (istemci − sunucu − LLM)</td><td class="text-right">${fmt(realNet)} ms</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">Tam rapor (3 vaka, <span class="font-mono">max_tokens=2500</span>)</td><td class="text-right font-semibold">${full.map(x => fmt(x / 1000, 2)).join(' / ')} s</td></tr>
+      </tbody>
+    </table>
+    <div class="mt-3">
+      <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">Benchmark isteğinde sürenin dağılımı</div>
+      <div class="flex h-3 rounded overflow-hidden" role="img" aria-label="LLM süresi payı">
+        <div style="width:${(llm.llm_mean_ms / llm.client_e2e_mean_ms * 100).toFixed(2)}%;background:var(--s3)"></div>
+        <div style="width:${Math.max(0.6, (llm.client_e2e_mean_ms - llm.llm_mean_ms) / llm.client_e2e_mean_ms * 100).toFixed(2)}%;background:var(--s1);margin-left:2px"></div>
+      </div>
+      <div class="mt-1 text-xs text-slate-500 dark:text-slate-400 num"><span class="swatch" style="background:var(--s3)"></span> LLM %${fmt(llm.llm_mean_ms / llm.client_e2e_mean_ms * 100, 2)} · <span class="swatch" style="background:var(--s1)"></span> ONNX + ağ %${fmt((llm.client_e2e_mean_ms - llm.llm_mean_ms) / llm.client_e2e_mean_ms * 100, 2)}</div>
+    </div>
+    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Rapor üretimi, görüntü sınıflandırmadan yaklaşık üç büyüklük mertebesi daha yavaştır. LLM adımı isteğe bağlıdır (<span class="font-mono">generate_report=true</span>), ancak mevcut sürümde <span class="font-mono">/predict</span> isteği içinde eşzamanlı (senkron) çalışır; istemci LLM yanıtı tamamlanana kadar bekler. Asenkron kuyruk, gelecek çalışma için bir iyileştirme adayıdır.</p>`;
+  // tablo
+  const all = DATA.phase3.slice().sort((a, b) => DEVICES.indexOf(b.device) - DEVICES.indexOf(a.device) || a.generate_report - b.generate_report || a.include_gradcam - b.include_gradcam || MODELS.indexOf(a.model) - MODELS.indexOf(b.model));
+  document.getElementById('p3Table').innerHTML = `
+    <thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr>
+      <th class="py-2 pr-3">Donanım</th><th class="py-2 pr-3">Senaryo</th><th class="py-2 pr-3">Model</th><th class="py-2 pr-3 text-right">n</th>
+      <th class="py-2 pr-3 text-right">İstemci E2E ort.</th><th class="py-2 pr-3 text-right">p95</th><th class="py-2 pr-3 text-right">İstemci − sunucu</th>
+      <th class="py-2 pr-3 text-right">Sunucu</th><th class="py-2 pr-3 text-right">Çıkarım</th><th class="py-2 pr-3 text-right">LLM</th><th class="py-2 pr-3 text-right">istek/s</th></tr></thead>
+    <tbody>${all.map(r => `<tr class="border-b border-slate-100 dark:border-ink-800 ${r.device === d ? '' : 'opacity-60'}">
+      <td class="py-1.5 pr-3 whitespace-nowrap"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[r.device])}"></span>${DEV_LABEL[r.device]}</td>
+      <td class="py-1.5 pr-3">${r.generate_report ? 'LLM raporu' : r.include_gradcam ? 'Grad-CAM' : 'Standart'}</td>
+      <td class="py-1.5 pr-3 font-mono text-xs">${r.model}</td><td class="py-1.5 pr-3 text-right">${r.num_requests}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.client_e2e_mean_ms)}</td><td class="py-1.5 pr-3 text-right">${fmt(r.client_e2e_p95_ms)}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.network_mean_ms)}</td><td class="py-1.5 pr-3 text-right">${fmt(r.server_total_mean_ms)}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.inference_mean_ms)}</td><td class="py-1.5 pr-3 text-right">${r.llm_mean_ms ? fmt(r.llm_mean_ms) : '—'}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.effective_throughput_rps)}</td></tr>`).join('')}</tbody>`;
+}
+
+/* ======================= 6. VAKALAR ======================= */
+const CASE_META = [
+  { tag: 'Temkinli şüphe', desc: 'Atelektazi %39,18 — eşiğin (0,28) üzerinde ancak düşük olasılık; rapor kesin tanı yerine klinik korelasyon önerir.',
+    obs: 'Gözlem: Rapor “En yüksek 5 olasılık sıralamasında” ifadesini kullanır; oysa istem (<span class="font-mono">api/api.py</span>) LLM\'e yalnızca ilk 3 sınıfı iletir. Bu küçük tutarsızlık, LLM çıktısının hekim denetimi gerektirdiğini gösteren somut bir örnektir.' },
+  { tag: 'Patoloji uydurmayan normal rapor', desc: 'Bulgu Yok %70,32 / Destek Cihazları %15,19 — pozitif patoloji yok; LLM listede olmayan bir patoloji eklemeden normal rapor üretir.' },
+  { tag: 'Ayırıcı tanı + Toraks BT', desc: 'Akciğer Opasitesi %60,89 — sağ hiler bölgede odak; rapor ayırıcı tanı ve toraks BT ile ileri değerlendirme önerir.' }
+];
+function mdLite(src) {
+  const lines = esc(src).split('\n');
+  let out = '', inList = false;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<em>$2</em>');
+  for (const raw of lines) {
+    const l = raw.trim();
+    const li = l.match(/^\*\s+(.*)$/);
+    if (li) { if (!inList) { out += '<ul>'; inList = true; } out += `<li>${inline(li[1])}</li>`; continue; }
+    if (inList) { out += '</ul>'; inList = false; }
+    if (!l) continue;
+    const h = l.match(/^\*\*([^*]+)\*\*$/);
+    out += h ? `<h4>${h[1]}</h4>` : `<p>${inline(l)}</p>`;
+  }
+  if (inList) out += '</ul>';
+  return out;
+}
+function patientId(c) { const m = c.image.match(/(patient\d+)/); return m ? m[1] : c.image; }
+function renderCaseTabs() {
+  document.getElementById('caseTabs').innerHTML = DATA.cases.map((c, i) => `
+    <button role="tab" data-case="${i}" aria-selected="${i === state.caseIdx}" aria-pressed="${i === state.caseIdx}" class="seg-btn text-left rounded-xl border border-slate-300 dark:border-ink-800 px-4 py-2.5">
+      <div class="font-mono text-sm font-semibold">${patientId(c)}</div><div class="text-xs opacity-80">${CASE_META[i].tag}</div></button>`).join('');
+  document.querySelectorAll('[data-case]').forEach(b => b.addEventListener('click', () => { state.caseIdx = +b.dataset.case; renderCaseTabs(); renderCase(); }));
+}
+function renderCase() {
+  const c = DATA.cases[state.caseIdx], r = c.result;
+  document.getElementById('probBars').innerHTML = DATA.classes.map(cls => {
+    const p = r.predictions[cls];
+    const col = p.detected ? 'var(--s2)' : 'var(--s1)';
+    return `<div class="grid grid-cols-[minmax(0,10.5rem)_1fr_52px] sm:grid-cols-[15.5rem_1fr_60px] items-center gap-2 text-[11px] sm:text-xs" title="${esc(cn(cls))}: %${fmt(p.percentage)} · eşik ${fmt(p.threshold)}${p.detected ? ' · POZİTİF' : ''}">
+      <div class="leading-tight ${p.detected ? 'font-bold' : ''}">${p.detected ? '● ' : ''}${esc(TR_CLASS[cls])} <span class="text-slate-500 dark:text-slate-400 font-normal">(${esc(cls)})</span></div>
+      <div class="relative h-4 rounded prob-track">
+        <div class="absolute inset-y-0 left-0 rounded" style="width:${Math.max(0.6, p.probability * 100)}%;background:${col}"></div>
+        <div class="absolute -top-0.5 -bottom-0.5 w-0.5 bg-slate-900 dark:bg-white" style="left:calc(${p.threshold * 100}% - 1px)"></div>
+      </div>
+      <div class="text-right num ${p.detected ? 'font-bold' : ''}">%${fmt(p.percentage)}</div></div>`;
+  }).join('');
+  const nf = r.predictions['No Finding'];
+  document.getElementById('caseNote').innerHTML = (r.detected_findings.length === 0 && nf.detected)
+    ? `Not: <span class="font-mono">detected_findings</span> listesi boştur; API “Bulgu Yok (No Finding)” sınıfını patoloji listesine eklemez. Bulgu Yok (%${fmt(nf.percentage)}) kendi eşiğinin (${fmt(nf.threshold)}) üzerindedir.`
+    : `Pozitif bulgular (<span class="font-mono">detected_findings</span>): ${r.detected_findings.map(f => `<strong>${esc(cn(f.class))}</strong> %${fmt(f.percentage)} (eşik ${fmt(f.threshold)})`).join(', ')}.`;
+  const t = r.timing_ms, rep = r.clinical_report;
+  const tm = [['Ön işleme', t.preprocess_ms], ['Çıkarım', t.inference_ms], ['Son işleme', t.postprocess_ms], ['Sunucu toplam', t.total_server_ms]];
+  document.getElementById('caseMeta').innerHTML = `
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h3 class="font-semibold font-mono">${patientId(c)}</h3>
+      <span class="text-xs text-slate-500 dark:text-slate-400 font-mono">${esc(r.model)} · ${esc(r.provider)}</span>
+    </div>
+    <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">${CASE_META[state.caseIdx].desc}</p>
+    ${CASE_META[state.caseIdx].obs ? `<p class="mt-2 text-xs rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-2.5">${CASE_META[state.caseIdx].obs}</p>` : ''}
+    <div class="mt-4 text-xs text-slate-500 dark:text-slate-400">Grad-CAM odağı · <strong class="text-slate-700 dark:text-slate-200">${esc(cn(r.focus_disease_gradcam))}</strong></div>
+    <div class="mt-1 inline-flex items-start gap-2 rounded-xl border border-violet-300 dark:border-violet-700/60 bg-violet-50 dark:bg-violet-900/20 px-3 py-2 text-sm">📍 <span>${esc(r.gradcam_region)}</span></div>
+    <div class="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2 num">
+      ${tm.map(([k, v]) => `<div class="rounded-lg bg-slate-50 dark:bg-ink-950 border border-slate-200 dark:border-ink-800 p-2"><div class="text-[11px] text-slate-500 dark:text-slate-400">${k}</div><div class="font-bold">${fmt(v)} ms</div></div>`).join('')}
+      <div class="rounded-lg bg-slate-50 dark:bg-ink-950 border border-slate-200 dark:border-ink-800 p-2"><div class="text-[11px] text-slate-500 dark:text-slate-400">LLM rapor</div><div class="font-bold">${fmt(rep.latency_ms / 1000)} s</div></div>
+    </div>`;
+  document.getElementById('reportModel').textContent = `${rep.model} · durum: ${rep.status}`;
+  document.getElementById('report').innerHTML = mdLite(rep.summary);
+}
+
+/* ======================= BAŞLAT ======================= */
+function renderCharts() { chartDefaults(); renderP1(); renderCross(); renderPareto(); renderP2(); renderP3(); }
+function init() {
+  renderKPIs(); renderStep(); renderBridge(); renderPerClass(); renderCaseTabs(); renderCase();
+  const ep = d => [...new Set(DATA.offline[d].map(r => r.provider))].join(', ');
+  document.getElementById('epDesk').textContent = `${ep('desktop_cpu')} (CPU) · ${ep('rtx3080')} (GPU)`;
+  document.getElementById('epRpi').textContent = ep('rpi4');
+  document.getElementById('epDgx').textContent = ep('dgxspark');
+  const valN = [...new Set(DATA.phase2.map(r => r.num_images))];
+  document.getElementById('valN').textContent = valN.join(' / ');
+  document.getElementById('p1Foot').innerHTML = `Ortalama AUROC, tanımlı 13 sınıfın ortalamasıdır (Kırık sınıfında doğrulama kümesinde pozitif örnek yoktur). Optimal F1 ise <strong>14 sınıfın</strong> ortalamasıdır ve Kırık için F1 = 0 değerini içerir (<span class="font-mono">evaluate_all.py</span>). Doğrulama kümesi: ${valN.join(' / ')} görüntü. CheXpert-5: Atelektazi, Kardiyomegali, Konsolidasyon, Ödem, Plevral Efüzyon.`;
+  const devBtns = (id, key, list, cur) => { const el = document.getElementById(id); el.innerHTML = list.map(d => segBtn(key, d, DEV_LABEL[d], d === cur)).join(''); return el; };
+  bindSeg(devBtns('p1DevBtns', 'p1dev', DEVICES, state.p1Dev), 'p1dev', v => { state.p1Dev = v; renderP1(); });
+  bindSeg(devBtns('parDevBtns', 'pardev', DEVICES, state.parDev), 'pardev', v => { state.parDev = v; renderPareto(); });
+  bindSeg(devBtns('p2DevBtns', 'p2dev', DEVICES, state.p2Dev), 'p2dev', v => { state.p2Dev = v; renderP2(); });
+  bindSeg(devBtns('p3DevBtns', 'p3dev', ['dgxspark', 'rtx3080', 'rpi4'], state.p3Dev), 'p3dev', v => { state.p3Dev = v; renderP3(); });
+  bindSeg(document.querySelector('[data-p2]').parentElement, 'p2', v => { state.p2Mode = v; renderP2(); });
+  bindSeg(document.querySelector('[data-bridge]').parentElement, 'bridge', v => { state.bridge = v; renderBridge(); });
+  document.querySelectorAll('.step-card').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.step-card').forEach(x => x.setAttribute('aria-pressed', 'false'));
+    b.setAttribute('aria-pressed', 'true'); state.step = +b.dataset.step; renderStep();
+  }));
+  document.querySelectorAll('#p1Table th.sortable').forEach(th => th.addEventListener('click', () => {
+    const k = th.dataset.k; if (state.sortK === k) state.sortDir *= -1; else { state.sortK = k; state.sortDir = k === 'model' ? 1 : -1; }
+    renderP1Table();
+  }));
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const dark = document.documentElement.classList.toggle('dark');
+    localStorage.setItem('cx-theme', dark ? 'dark' : 'light');
+    renderCharts(); renderPerClass();
+  });
+  renderCharts();
+  // Web yazı tipi (Inter) yüklendikten sonra eksen etiketlerini yeniden ölç
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => renderCharts());
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

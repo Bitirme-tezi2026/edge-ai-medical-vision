@@ -33,4 +33,4 @@ jobs:
 
       - name: Verify module compilation
         run: |
-          python -m py_compile benchmark_onnx.py evaluate.py evaluate_all.py predict.py train.py src/dataset.py src/model.py src/optimize.py src/gradcam.py src/thermal.py api/api.py
+          python -m py_compile benchmark_onnx.py evaluate.py evaluate_all.py predict.py train.py src/dataset.py src/model.py src/optimize.py src/gradcam.py src/thermal.py api/api.py docs/build.py docs/verify.py
