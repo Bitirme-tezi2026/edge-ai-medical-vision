@@ -6,7 +6,7 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 import cv2
 import numpy as np
@@ -31,6 +31,9 @@ LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
+# Eşik üstü bulgu yoksa LLM'e verilecek en yüksek olasılıklı eşik altı bulgu sayısı
+FALLBACK_TOP_K = 3
+
 
 def load_thresholds(json_path: str) -> dict[str, float]:
     if os.path.exists(json_path):
@@ -42,7 +45,7 @@ def load_thresholds(json_path: str) -> dict[str, float]:
 
 def create_ort_session(onnx_path: str) -> ort.InferenceSession:
     if not os.path.exists(onnx_path):
-        raise FileNotFoundError(f"ONNX model dosyas? bulunamad?: {onnx_path}")
+        raise FileNotFoundError(f"ONNX model dosyası bulunamadı: {onnx_path}")
     if hasattr(ort, "preload_dlls"):
         ort.preload_dlls()
     available = ort.get_available_providers()
@@ -58,37 +61,94 @@ def preprocess_image(pil_img: Image.Image) -> np.ndarray:
     return np.expand_dims(arr, axis=0)
 
 
+CLOSING_SENTENCE = "Bu değerlendirme, yapay zeka destekli bir ön değerlendirme olup uzman hekim tarafından doğrulanmalıdır."
+LLM_SYSTEM_MESSAGE = (
+    "Resmi Türkçe radyoloji dilinde, yalnızca verilen verilere dayanan tek paragraflık "
+    "klinik değerlendirme yazan karar destek asistanısın."
+)
+
+
+def build_clinical_prompt(
+    detected_findings: list[dict],
+    top_findings: list[dict],
+    gradcam_context: Optional[dict] = None,
+) -> str:
+    """LLM'e gönderilecek 'Klinik Değerlendirme' istemini oluşturur (yan etkisiz, çevrimdışı test edilebilir)."""
+    has_region = bool(gradcam_context) and gradcam_context.get("region") is not None
+
+    # Durum A: en az bir bulgu eşiği aşıyor -> tüm eşik üstü bulgular verilir.
+    # Durum B: hiçbir bulgu eşiği aşmıyor -> en yüksek olasılıklı FALLBACK_TOP_K eşik altı bulgu verilir.
+    if detected_findings:
+        provided = detected_findings
+        n = len(provided)
+        status_label = "eşik üstü"
+        list_header = f"Sana Optimal-F1 eşik değerini aşan {n} bulgu verilmiştir."
+        task = (
+            ("Görev: Bu bulguların birbiriyle klinik ilişkisini sentezle" if n > 1
+             else "Görev: Bu bulguyu klinik açıdan değerlendir")
+            + (" ve Grad-CAM odak bölgesiyle anatomik uyumunu değerlendir." if has_region else ".")
+        )
+    else:
+        provided = top_findings[:FALLBACK_TOP_K]
+        n = len(provided)
+        status_label = "eşik altı"
+        list_header = (
+            f"Hiçbir patoloji Optimal-F1 eşik değerini aşmamıştır; en yakın {n} olasılık aşağıdadır."
+        )
+        task = (
+            "Görev: Eşik değerini aşan bir patoloji saptanmadığını açıkça belirt; eşik altı olasılıklara "
+            "yalnızca kısaca değin ve bunları bulgu olarak sunma."
+            + (" Grad-CAM odak bölgesinden hastalık tanısı çıkarma." if has_region else "")
+        )
+
+    findings_text = "\n".join(
+        f"{i}. {item['class']} (olasılık: %{item['percentage']}, eşik: {item['threshold']}, {status_label})"
+        for i, item in enumerate(provided, start=1)
+    )
+
+    lines = [
+        "Aşağıdaki akciğer röntgeni yapay zeka çıktılarına dayanarak hekim için tek paragraflık bir "
+        "klinik değerlendirme yaz.",
+        "",
+        list_header,
+        findings_text,
+    ]
+    if has_region:
+        lines += ["", f"Odak Bölgesi (Grad-CAM, {gradcam_context['disease']}): {gradcam_context['region']}"]
+    lines += ["", task, ""]
+
+    rules = [
+        "Çıktı, resmi Türkçe radyoloji dilinde 3 ila 4 cümlelik tek bir düz metin paragrafı olmalıdır; "
+        "başlık, Markdown, madde işareti, selamlama veya giriş/kapanış dolgu cümlesi kullanma.",
+        "Destek Cihazları (Support Devices) bir hastalık değildir; tüp, kateter veya hat gibi tıbbi cihaz "
+        "varlığını ifade eder ve patoloji olarak yorumlanmamalıdır.",
+        "Bulgu Yok (No Finding) patoloji yokluğunu ifade eder.",
+        "Verilen listede olmayan hiçbir bulgu, semptom, tedavi önerisi, sayı veya sayısal değer uydurma.",
+    ]
+    if detected_findings:
+        rules.append(f"{n} dışında hiçbir bulgu sayısı veya sıralama belirtme.")
+    if not has_region:
+        rules.append("Odak bölgesi bilgisi verilmemiştir; anatomik konum tahmin etme.")
+    rules += [
+        "Kesin tanı koyma.",
+        f"Paragrafın son cümlesi tam olarak şu olmalıdır: \"{CLOSING_SENTENCE}\"",
+    ]
+    lines.append("KURALLAR:")
+    lines += [f"{i}. {rule}" for i, rule in enumerate(rules, start=1)]
+    return "\n".join(lines)
+
+
 def generate_clinical_summary(
     detected_findings: list[dict],
     top_findings: list[dict],
     gradcam_context: Optional[dict] = None,
 ) -> dict:
-    findings_text = ", ".join(
-        [f"{item['class']} (olas?l?k: %{item['percentage']}, e?ik: {item['threshold']})" for item in detected_findings]
-    ) or "E?ik de?erini a?an belirgin patolojik bulgu saptanmad?."
-
-    top_text = ", ".join([f"{item['class']} (%{item['percentage']})" for item in top_findings[:3]])
-    gradcam_text = (
-        f"{gradcam_context['disease']} s?n?f? i?in {gradcam_context['region']}"
-        if gradcam_context and gradcam_context.get("region")
-        else "Grad-CAM g?rsel odak analizi talep edilmedi."
-    )
-
-    prompt = (
-        "Sen bir radyoloji klinik karar destek asistan?s?n. A?a??daki akci?er r?ntgeni yapay zeka "
-        "olas?l?k ??kt?lar?n? ve varsa Grad-CAM ?s? haritas? anatomik odak bilgisini birlikte de?erlendirerek "
-        "hekim i?in 3 maddelik k?sa, nesnel ve T?rk?e klinik ?n ?zet haz?rla. "
-        "Grad-CAM odak b?lgesinin ilgili patolojiyle anatomik tutarl?l???n? yorumla. "
-        "Kesin tan? koyma, bulgular?n radyolojik ve klinik korelasyon gerektirdi?ini belirt.\n\n"
-        f"E?ik ?st? Bulgular: {findings_text}\n"
-        f"En Y?ksek Olas?l?kl? ?lk 3 S?n?f: {top_text}\n"
-        f"Grad-CAM Odak Analizi: {gradcam_text}"
-    )
+    prompt = build_clinical_prompt(detected_findings, top_findings, gradcam_context)
 
     payload = json.dumps({
         "model": LLM_MODEL_NAME,
         "messages": [
-            {"role": "system", "content": "K?sa, teknik ve T?rk?e klinik ?zet ?reten yard?mc? asistans?n."},
+            {"role": "system", "content": LLM_SYSTEM_MESSAGE},
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.2,
@@ -112,12 +172,13 @@ def generate_clinical_summary(
         return {"status": "unavailable", "latency_ms": round(llm_ms, 2), "error": str(exc)}
 
 
-# ----------------- LAZY GRAD-CAM (OPS?YONEL) ----------------- #
+# ----------------- LAZY GRAD-CAM (OPSİYONEL) ----------------- #
 
 _gradcam_state = {"loaded": False, "model": None, "hook": None, "device": None}
 
 
-def generate_gradcam_with_region(pil_img: Image.Image, target_class_idx: int, alpha: float = 0.5) -> Optional[tuple[str, str]]:
+def compute_gradcam(pil_img: Image.Image, target_class_idx: int) -> Optional[tuple[np.ndarray, str]]:
+    """Grad-CAM aktivasyon matrisini hesaplar ve anatomik zon metnini üretir (görsel kodlama yapmaz)."""
     if not os.path.exists(CHECKPOINT_PATH):
         return None
 
@@ -164,8 +225,7 @@ def generate_gradcam_with_region(pil_img: Image.Image, target_class_idx: int, al
     if cam.max() > 0:
         cam = cam / cam.max()
 
-    cv2_img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
-    h, w, _ = cv2_img.shape
+    w, h = pil_img.size
     cam_resized = cv2.resize(cam.detach().cpu().numpy(), (w, h))
 
     high_act = cam_resized >= 0.60
@@ -173,21 +233,34 @@ def generate_gradcam_with_region(pil_img: Image.Image, target_class_idx: int, al
         ys, xs = np.where(high_act)
         cx, cy = float(np.mean(xs)) / w, float(np.mean(ys)) / h
         horiz = (
-            "sa? hemitoraks (radyolojik sa?)"
+            "sağ hemitoraks (radyolojik sağ)"
             if cx < 0.38
-            else ("sol hemitoraks (radyolojik sol)" if cx > 0.62 else "merkezi mediastinal/kardiyak b?lge")
+            else ("sol hemitoraks (radyolojik sol)" if cx > 0.62 else "merkezi mediastinal/kardiyak bölge")
         )
-        vert = "?st zon (apikal)" if cy < 0.35 else ("alt zon (bazal)" if cy > 0.65 else "orta zon (hiler)")
+        vert = "üst zon (apikal)" if cy < 0.35 else ("alt zon (bazal)" if cy > 0.65 else "orta zon (hiler)")
         coverage = round(float(np.mean(high_act)) * 100.0, 1)
-        region_desc = f"{horiz}, {vert} (y?ksek aktivasyon alan?: %{coverage})"
+        region_desc = f"{horiz}, {vert} (yüksek aktivasyon alanı: %{coverage})"
     else:
-        region_desc = "belirgin lokalize y?ksek aktivasyon oda?? saptanmad? (yayg?n d???k aktivasyon)"
+        region_desc = "belirgin lokalize yüksek aktivasyon odağı saptanmadı (yaygın düşük aktivasyon)"
 
+    return cam_resized, region_desc
+
+
+def encode_gradcam_overlay(pil_img: Image.Image, cam_resized: np.ndarray, alpha: float = 0.5) -> str:
+    """Isı haritasını görüntüyle harmanlar, JPEG olarak kodlar ve Base64 data URI döndürür."""
+    cv2_img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
     heatmap_colored = cv2.applyColorMap(np.uint8(255 * cam_resized), cv2.COLORMAP_JET)
     overlay = cv2.addWeighted(heatmap_colored, alpha, cv2_img, 1 - alpha, 0)
     _, buffer = cv2.imencode(".jpg", overlay)
-    img_b64 = f"data:image/jpeg;base64,{base64.b64encode(buffer).decode('utf-8')}"
-    return img_b64, region_desc
+    return f"data:image/jpeg;base64,{base64.b64encode(buffer).decode('utf-8')}"
+
+
+def generate_gradcam_with_region(pil_img: Image.Image, target_class_idx: int, alpha: float = 0.5) -> Optional[tuple[str, str]]:
+    cam_res = compute_gradcam(pil_img, target_class_idx)
+    if cam_res is None:
+        return None
+    cam_resized, region_desc = cam_res
+    return encode_gradcam_overlay(pil_img, cam_resized, alpha=alpha), region_desc
 
 
 def generate_gradcam_optional(pil_img: Image.Image, target_class_idx: int, alpha: float = 0.5) -> Optional[str]:
@@ -204,7 +277,7 @@ OPTIMAL_THRESHOLDS = load_thresholds(THRESHOLDS_PATH)
 
 app = FastAPI(
     title="CheXpert Edge-AI & DGX Spark Clinical Inference API",
-    description="ONNX Runtime tabanl? 14 s?n?fl? akci?er r?ntgeni patoloji tespiti ve yerel LLM raporlama servisi.",
+    description="ONNX Runtime tabanlı 14 sınıflı akciğer röntgeni patoloji tespiti ve yerel LLM raporlama servisi.",
     version="2.0.0",
 )
 
@@ -241,15 +314,26 @@ def health_check():
     }
 
 
+def _ms(t_from: float, t_to: float) -> float:
+    return round((t_to - t_from) * 1000.0, 2)
+
+
 @app.post("/predict")
 async def predict_xray(
     file: UploadFile = File(...),
     target_disease: Optional[str] = Query(default=None),
-    include_gradcam: bool = Query(default=False, description="Grad-CAM ?s? haritas? ?ret (ek gecikme ekler)"),
-    generate_report: bool = Query(default=False, description="Yerel LLM ile klinik ?zet ?ret"),
+    include_gradcam: bool = Query(default=False, description="Grad-CAM ısı haritası üret (ek gecikme ekler)"),
+    gradcam_format: Literal["image", "text"] = Query(
+        default="image",
+        description=(
+            "Grad-CAM çıktı biçimi: 'image' = anatomik zon metni + Base64 JPEG ısı haritası, "
+            "'text' = yalnızca anatomik zon metni (Spatial-Text Bridge; görsel kodlama atlanır)"
+        ),
+    ),
+    generate_report: bool = Query(default=False, description="Yerel LLM ile klinik özet üret"),
 ):
     if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="L?tfen ge?erli bir g?rsel y?kleyin.")
+        raise HTTPException(status_code=400, detail="Lütfen geçerli bir görsel yükleyin.")
 
     try:
         t_start = time.perf_counter()
@@ -286,36 +370,57 @@ async def predict_xray(
         detected_findings.sort(key=lambda x: x["probability"], reverse=True)
         t_post = time.perf_counter()
 
+        timing = {
+            "preprocess_ms": _ms(t_start, t_pre),
+            "inference_ms": _ms(t_pre, t_inf),
+            "postprocess_ms": _ms(t_inf, t_post),
+            "gradcam_ms": 0.0,
+            "encode_ms": 0.0,
+            "llm_ms": 0.0,
+            "total_server_ms": 0.0,
+        }
+
         response_payload = {
             "model": os.path.basename(DEFAULT_MODEL_PATH),
             "provider": active_provider,
             "detected_findings": detected_findings,
             "predictions": results,
-            "timing_ms": {
-                "preprocess_ms": round((t_pre - t_start) * 1000.0, 2),
-                "inference_ms": round((t_inf - t_pre) * 1000.0, 2),
-                "postprocess_ms": round((t_post - t_inf) * 1000.0, 2),
-                "total_server_ms": round((t_post - t_start) * 1000.0, 2),
-            },
+            "timing_ms": timing,
         }
 
         gradcam_context = None
         if include_gradcam:
             cam_disease = target_disease if (target_disease in CHEXPERT_14_CLASSES) else ranked_findings[0]["class"]
             cam_idx = CHEXPERT_14_CLASSES.index(cam_disease)
-            cam_res = generate_gradcam_with_region(pil_img, cam_idx)
-            cam_img, cam_region = cam_res if cam_res else (None, None)
+
+            t_cam0 = time.perf_counter()
+            cam_res = compute_gradcam(pil_img, cam_idx)
+            t_cam1 = time.perf_counter()
+            timing["gradcam_ms"] = _ms(t_cam0, t_cam1)
+
+            cam_img, cam_region = None, None
+            if cam_res is not None:
+                cam_resized, cam_region = cam_res
+                if gradcam_format == "image":
+                    t_enc0 = time.perf_counter()
+                    cam_img = encode_gradcam_overlay(pil_img, cam_resized)
+                    timing["encode_ms"] = _ms(t_enc0, time.perf_counter())
+
             response_payload["focus_disease_gradcam"] = cam_disease
+            response_payload["gradcam_format"] = gradcam_format
             response_payload["gradcam_region"] = cam_region
             response_payload["gradcam_image"] = cam_img
             gradcam_context = {"disease": cam_disease, "region": cam_region}
 
         if generate_report:
+            t_llm0 = time.perf_counter()
             response_payload["clinical_report"] = generate_clinical_summary(
                 detected_findings, ranked_findings, gradcam_context=gradcam_context
             )
+            timing["llm_ms"] = _ms(t_llm0, time.perf_counter())
 
+        timing["total_server_ms"] = _ms(t_start, time.perf_counter())
         return response_payload
 
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"??lem hatas?: {str(exc)}")
+        raise HTTPException(status_code=500, detail=f"İşlem hatası: {str(exc)}")

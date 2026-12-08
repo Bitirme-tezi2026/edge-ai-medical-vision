@@ -25,6 +25,7 @@ def run_e2e_benchmark(
     max_images: int = 0,
     include_gradcam: bool = False,
     generate_report: bool = False,
+    gradcam_format: str = "image",
 ):
     resolved_root = resolve_data_root(data_root)
     valid_csv = os.path.join(resolved_root, "valid.csv")
@@ -39,7 +40,7 @@ def run_e2e_benchmark(
     print(f"API Adresi      : {base_url}")
     print(f"Sunucu Modeli   : {health_info.get('model')} ({health_info.get('provider')})")
     print(f"Senaryo Etiketi : {tag}")
-    print(f"Grad-CAM / LLM  : gradcam={include_gradcam}, report={generate_report}")
+    print(f"Grad-CAM / LLM  : gradcam={include_gradcam} ({gradcam_format}), report={generate_report}")
 
     df = pd.read_csv(valid_csv)
     image_paths = []
@@ -60,6 +61,9 @@ def run_e2e_benchmark(
         "include_gradcam": str(include_gradcam).lower(),
         "generate_report": str(generate_report).lower(),
     }
+    if include_gradcam:
+        # Eski sunucularla uyumluluk için yalnızca Grad-CAM açıkken gönderilir
+        params["gradcam_format"] = gradcam_format
 
     wait_for_cooldown(str(health_info.get("model")))
 
@@ -102,6 +106,9 @@ def run_e2e_benchmark(
             "inference_ms": round(float(timing.get("inference_ms", 0.0)), 2),
             "postprocess_ms": round(float(timing.get("postprocess_ms", 0.0)), 2),
             "llm_latency_ms": round(llm_ms, 2),
+            "gradcam_ms": round(float(timing.get("gradcam_ms", 0.0)), 2),
+            "encode_ms": round(float(timing.get("encode_ms", 0.0)), 2),
+            "llm_ms": round(float(timing.get("llm_ms", 0.0)), 2),
         })
 
     os.makedirs("results", exist_ok=True)
@@ -120,6 +127,8 @@ def run_e2e_benchmark(
     srv_mean, srv_p50, _ = stats("server_total_ms")
     inf_mean, inf_p50, _ = stats("inference_ms")
     llm_mean, _, _ = stats("llm_latency_ms")
+    cam_mean, _, _ = stats("gradcam_ms")
+    enc_mean, _, _ = stats("encode_ms")
 
     summary_row = {
         "tag": tag,
@@ -139,6 +148,9 @@ def run_e2e_benchmark(
         "inference_p50_ms": inf_p50,
         "llm_mean_ms": llm_mean,
         "effective_throughput_rps": round(1000.0 / e2e_mean, 2) if e2e_mean > 0 else 0.0,
+        "gradcam_format": gradcam_format if include_gradcam else "",
+        "gradcam_mean_ms": cam_mean,
+        "encode_mean_ms": enc_mean,
     }
 
     summary_csv = os.path.join("results", f"e2e_summary_{tag}.csv")
@@ -167,6 +179,8 @@ if __name__ == "__main__":
     parser.add_argument("--max-images", type=int, default=0, help="Limit number of images (0 = all 234)")
     parser.add_argument("--gradcam", action="store_true", help="Enable Grad-CAM generation")
     parser.add_argument("--report", action="store_true", help="Enable local LLM clinical summary")
+    parser.add_argument("--gradcam-format", choices=["image", "text"], default="image",
+                        help="Grad-CAM output: image (zone text + Base64 heatmap) or text (zone text only)")
     args = parser.parse_args()
 
     run_e2e_benchmark(
@@ -177,4 +191,5 @@ if __name__ == "__main__":
         max_images=args.max_images,
         include_gradcam=args.gradcam,
         generate_report=args.report,
+        gradcam_format=args.gradcam_format,
     )
