@@ -1,14 +1,30 @@
-torch
-torchvision
-torchaudio
-pandas
-numpy
-scikit-learn
-Pillow
-opencv-python
-matplotlib
-fastapi
-uvicorn
-python-multipart
-tqdm
-requests
+# Tested with Python 3.12 (Windows RTX 3080 workstation). Pins = versions used for the thesis results.
+#
+# PyTorch: install the build for your platform FIRST, then this file. Examples:
+#   CUDA 12.1 (RTX 3080): pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
+#   CPU / Raspberry Pi 4:  pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+# ONNX Runtime: GPU machines replace "onnxruntime" with "onnxruntime-gpu==1.26.0".
+
+# --- Deep learning ---
+torch==2.5.1
+torchvision==0.20.1
+torch-pruning==1.6.1          # src/optimize.py; also needed to load weights/structured_*_full.pth (Grad-CAM, parity)
+onnxruntime==1.26.0
+onnx==1.23.2                  # torch.onnx export in src/optimize.py
+
+# --- Data / metrics ---
+numpy==2.5.2
+pandas==3.0.6
+scikit-learn==1.9.1
+scipy==1.18.1                 # scripts/statistical_eval.py (DeLong, ranks), scripts/eval_cam_agreement.py
+pillow==12.3.0
+opencv-python==5.0.0.93
+matplotlib==3.11.2
+tqdm==4.70.1
+
+# --- Serving / benchmarking ---
+fastapi==0.142.2
+uvicorn==0.54.0
+python-multipart==0.0.32
+requests==2.34.2
+psutil==7.2.2                 # benchmark_onnx.py (peak RSS)

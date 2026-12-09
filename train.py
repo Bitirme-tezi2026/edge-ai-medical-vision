@@ -8,6 +8,8 @@ from torchvision import transforms
 # Kendi yazdığımız modüller
 from src.model import CheXpertDenseNet121
 from src.dataset import CheXpertDataset, CHEXPERT_14_CLASSES
+from src.paths import resolve_data_root
+from src.reproducibility import DEFAULT_SEED, seed_worker, set_seed
 
 
 def train_one_epoch(model, dataloader, criterion, optimizer, scaler, device):
@@ -61,6 +63,10 @@ def validate(model, dataloader, criterion, device):
 
 
 def main():
+    # 0. Tekrarlanabilirlik: tüm tohumları sabitle (SEED ortam değişkeniyle değiştirilebilir)
+    seed = set_seed(int(os.getenv("SEED", DEFAULT_SEED)))
+    print(f"Tohum (seed): {seed}")
+
     # 1. Donanım ve Hiperparametreler
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Kullanılan Cihaz: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'}")
@@ -70,9 +76,10 @@ def main():
     LEARNING_RATE = 1e-4     # 0.0001 (DenseNet transfer learning için standart)
     NUM_WORKERS = 4          # Veri yükleme paralel işlemci sayısı
 
-    TRAIN_CSV = r"E:\Kaggle-VeriSeti-Tez\train.csv"
-    VALID_CSV = r"E:\Kaggle-VeriSeti-Tez\valid.csv"
-    ROOT_DIR = r"E:\Kaggle-VeriSeti-Tez"
+    # Veri kökü: CHEXPERT_DATA_ROOT ortam değişkeni (yoksa ./data)
+    ROOT_DIR = resolve_data_root()
+    TRAIN_CSV = os.path.join(ROOT_DIR, "train.csv")
+    VALID_CSV = os.path.join(ROOT_DIR, "valid.csv")
     CHECKPOINT_DIR = "checkpoints"
     os.makedirs(CHECKPOINT_DIR, exist_ok=True)
 
@@ -107,7 +114,9 @@ def main():
         batch_size=BATCH_SIZE,
         shuffle=True,
         num_workers=NUM_WORKERS,
-        pin_memory=True
+        pin_memory=True,
+        worker_init_fn=seed_worker,
+        generator=torch.Generator().manual_seed(seed),
     )
     val_loader = DataLoader(
         val_dataset,

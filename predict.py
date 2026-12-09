@@ -9,24 +9,9 @@ from torchvision import transforms
 from src.model import CheXpertDenseNet121
 from src.dataset import CHEXPERT_14_CLASSES
 
-# Az önce evaluate.py ile bulduğumuz en ideal eşik değerleri
-# Eğer modelin verdiği olasılık bu eşiği aşarsa pozitif (tespit edildi) sayılır
-OPTIMAL_THRESHOLDS = {
-    "No Finding": 0.18,
-    "Enlarged Cardiomediastinum": 0.10,
-    "Cardiomegaly": 0.10,
-    "Lung Opacity": 0.34,
-    "Lung Lesion": 0.50,
-    "Edema": 0.50,
-    "Consolidation": 0.10,
-    "Pneumonia": 0.10,
-    "Atelectasis": 0.30,
-    "Pneumothorax": 0.38,
-    "Pleural Effusion": 0.50,
-    "Pleural Other": 0.50,
-    "Fracture": 0.50,
-    "Support Devices": 0.30
-}
+from src.thresholds import UNCALIBRATED_LABEL, load_threshold_config, thresholds_match_model
+
+DEFAULT_THRESHOLDS_PATH = os.path.join("results", "thresholds.json")
 
 
 def load_model(checkpoint_path, device):
@@ -62,10 +47,20 @@ def preprocess_image(image_path):
     return tensor_img
 
 
-def predict(image_path, checkpoint_path="checkpoints/best_densenet121.pth"):
+def predict(image_path, checkpoint_path="checkpoints/best_densenet121.pth", thresholds_path=DEFAULT_THRESHOLDS_PATH):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Cihaz: {device}")
     print(f"İncelenen Röntgen: {image_path}\n")
+
+    # Optimal-F1 eşikleri evaluate.py'nin ürettiği results/thresholds.json dosyasından okunur
+    th_config = load_threshold_config(thresholds_path)
+    thresholds = th_config["thresholds"]
+    uncalibrated = set(th_config["uncalibrated_classes"])
+    if not th_config["loaded"]:
+        print(f"UYARI: Eşik dosyası bulunamadı ({thresholds_path}); tüm sınıflar 0.50 eşiğiyle değerlendiriliyor.")
+    elif thresholds_match_model(th_config, checkpoint_path) is False:
+        print(f"Not: Eşikler '{th_config['model']}' modeli için kalibre edildi; kullanılan ağırlık: "
+              f"{os.path.basename(checkpoint_path)}.")
 
     # 1. Model ve Görseli Yükle
     model = load_model(checkpoint_path, device)
@@ -85,7 +80,7 @@ def predict(image_path, checkpoint_path="checkpoints/best_densenet121.pth"):
     detected_findings = []
 
     for class_name, prob in zip(CHEXPERT_14_CLASSES, probabilities):
-        th = OPTIMAL_THRESHOLDS.get(class_name, 0.50)
+        th = thresholds.get(class_name, 0.50)
         percentage = prob * 100
 
         if prob >= th:
@@ -95,7 +90,8 @@ def predict(image_path, checkpoint_path="checkpoints/best_densenet121.pth"):
         else:
             status = "[-] Negatif"
 
-        print(f"{class_name:<28} | %{percentage:<9.2f} | {th:<8.2f} | {status}")
+        note = f" ({UNCALIBRATED_LABEL})" if class_name in uncalibrated else ""
+        print(f"{class_name:<28} | %{percentage:<9.2f} | {th:<8.2f} | {status}{note}")
 
     print("=" * 68)
 
@@ -114,6 +110,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="CheXpert DenseNet-121 Röntgen Tahmin Betiği")
     parser.add_argument("--image", type=str, required=True, help="Tahmin yapılacak röntgen görselinin yolu")
     parser.add_argument("--model", type=str, default="checkpoints/best_densenet121.pth", help="Model ağırlık yolu")
+    parser.add_argument("--thresholds", type=str, default=DEFAULT_THRESHOLDS_PATH, help="Optimal-F1 eşik JSON dosyası")
 
     args = parser.parse_args()
-    predict(image_path=args.image, checkpoint_path=args.model)
+    predict(image_path=args.image, checkpoint_path=args.model, thresholds_path=args.thresholds)

@@ -10,13 +10,17 @@ import torch_pruning as tp
 
 from src.model import CheXpertDenseNet121
 from src.dataset import CheXpertDataset
+from src.paths import resolve_data_root
+from src.reproducibility import DEFAULT_SEED, seed_worker, set_seed
 
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
 CHECKPOINT_PATH = "checkpoints/best_densenet121.pth"
-TRAIN_CSV_PATH = r"E:\Kaggle-VeriSeti-Tez\train.csv"
-DATASET_ROOT_DIR = r"E:\Kaggle-VeriSeti-Tez"
+# Veri kökü: CHEXPERT_DATA_ROOT ortam değişkeni (yoksa ./data)
+DATASET_ROOT_DIR = resolve_data_root()
+TRAIN_CSV_PATH = os.path.join(DATASET_ROOT_DIR, "train.csv")
+SEED = int(os.getenv("SEED", DEFAULT_SEED))
 OUTPUT_DIR = "weights"
 
 NUM_CLASSES = 14
@@ -65,6 +69,8 @@ def get_train_dataloader() -> DataLoader:
         num_workers=4,
         pin_memory=True,
         persistent_workers=True,
+        worker_init_fn=seed_worker,
+        generator=torch.Generator().manual_seed(SEED),
     )
 
 
@@ -194,7 +200,8 @@ def run_structured_pruning(sparsity: float, train_loader: DataLoader):
 # ==============================================================================
 if __name__ == "__main__":
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    print(f"Using device: {DEVICE}")
+    set_seed(SEED)
+    print(f"Using device: {DEVICE} | seed: {SEED}")
 
     print("\n--- Exporting Baseline Model (0% pruned) ---")
     baseline_model = load_baseline_model()

@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+from src.paths import resolve_data_root
 from src.thermal import (
     COOLDOWN_INTERVAL_S,
     COOLDOWN_THRESHOLD_C,
@@ -17,14 +18,6 @@ from src.thermal import (
     report_throttled,
     wait_for_cooldown,
 )
-
-
-def resolve_data_root(user_root: str) -> str:
-    if user_root and os.path.exists(user_root):
-        return user_root
-    if os.path.exists(r"E:\Kaggle-VeriSeti-Tez"):
-        return r"E:\Kaggle-VeriSeti-Tez"
-    return "data"
 
 
 # ----------------- UZAK (SUNUCU TARAFI) ISIL KONTROL ----------------- #
@@ -125,13 +118,17 @@ def run_e2e_benchmark(
         print(f"UYARI: Sunucu eşik dosyasını bulamadı ({health_info.get('thresholds_path')}); tüm sınıflar 0.5 eşiğiyle çalışıyor!")
 
     df = pd.read_csv(valid_csv)
+    has_view_col = "Frontal/Lateral" in df.columns
     image_items = []
     missing = 0
-    for rel_path in df["Path"]:
-        clean_rel = rel_path.replace("CheXpert-v1.0-small/", "")
+    for _, row in df.iterrows():
+        clean_rel = str(row["Path"]).replace("CheXpert-v1.0-small/", "")
         full_path = os.path.join(resolved_root, clean_rel)
+        view = str(row["Frontal/Lateral"]).strip().lower() if has_view_col else ""
+        if view not in ("frontal", "lateral"):
+            view = "lateral" if "lateral" in os.path.basename(clean_rel).lower() else "frontal"
         if os.path.exists(full_path):
-            image_items.append((clean_rel, full_path))
+            image_items.append((clean_rel, full_path, view))
         else:
             missing += 1
 
@@ -168,7 +165,7 @@ def run_e2e_benchmark(
         try:
             with open(image_items[i][1], "rb") as f:
                 w_resp = requests.post(predict_endpoint, files={"file": ("xray.jpg", f, "image/jpeg")},
-                                       params=params, timeout=timeout_s)
+                                       params={**params, "view": image_items[i][2]}, timeout=timeout_s)
             w_resp.raise_for_status()
             w_status = _llm_status(w_resp.json(), generate_report)
             if generate_report and w_status != "ok":
@@ -182,8 +179,9 @@ def run_e2e_benchmark(
 
     print(f"{len(image_items)} görüntü için uçtan uca (E2E) test başlatılıyor...")
     records = []
+    cam_checkpoint = ""
     try:
-        for idx, (rel_path, img_path) in enumerate(image_items):
+        for idx, (rel_path, img_path, view) in enumerate(image_items):
             with open(img_path, "rb") as f:
                 img_bytes = f.read()
 
@@ -192,11 +190,12 @@ def run_e2e_benchmark(
                 resp = requests.post(
                     predict_endpoint,
                     files={"file": (os.path.basename(img_path), img_bytes, "image/jpeg")},
-                    params=params,
+                    params={**params, "view": view},
                     timeout=timeout_s,
                 )
                 t1 = time.perf_counter()
                 resp.raise_for_status()
+                response_bytes = len(resp.content)
                 data = resp.json()
             except (requests.RequestException, ValueError) as exc:
                 t1 = time.perf_counter()
@@ -217,6 +216,8 @@ def run_e2e_benchmark(
                     "error": str(exc)[:200],
                     "llm_status": "",
                     "image_path": rel_path,
+                    "view": view,
+                    "response_bytes": None,
                 })
                 continue
 
@@ -228,6 +229,7 @@ def run_e2e_benchmark(
             llm_info = data.get("clinical_report", {})
             llm_ms = float(llm_info.get("latency_ms", 0.0)) if isinstance(llm_info, dict) else 0.0
             llm_status = _llm_status(data, generate_report)
+            cam_checkpoint = data.get("gradcam_checkpoint") or cam_checkpoint
             if generate_report and llm_status != "ok":
                 print(f"  UYARI: görüntü {idx}: LLM durumu '{llm_status}' "
                       f"({llm_info.get('error', '') if isinstance(llm_info, dict) else ''})")
@@ -248,6 +250,8 @@ def run_e2e_benchmark(
                 "error": "",
                 "llm_status": llm_status,
                 "image_path": rel_path,
+                "view": view,
+                "response_bytes": response_bytes,
             })
     except KeyboardInterrupt:
         print(f"\nKullanıcı tarafından durduruldu; {len(records)} kayıt yazılıyor.")
@@ -281,6 +285,7 @@ def run_e2e_benchmark(
     llm_mean, _, _ = stats("llm_latency_ms", llm_ok_records)
     cam_mean, _, _ = stats("gradcam_ms", ok_records)
     enc_mean, _, _ = stats("encode_ms", ok_records)
+    bytes_mean, bytes_p50, _ = stats("response_bytes", ok_records)
 
     summary_row = {
         "tag": tag,
@@ -305,6 +310,13 @@ def run_e2e_benchmark(
         "encode_mean_ms": enc_mean,
         "failed_requests": failed_requests,
         "llm_failures": llm_failures,
+        "frontal_count": sum(1 for r in records if r["view"] == "frontal"),
+        "lateral_count": sum(1 for r in records if r["view"] == "lateral"),
+        "response_bytes_mean": bytes_mean,
+        "response_bytes_p50": bytes_p50,
+        "server_ort_version": health_info.get("ort_version", ""),
+        "server_intra_op_threads": health_info.get("intra_op_threads", ""),
+        "gradcam_checkpoint": cam_checkpoint if include_gradcam else "",
     }
 
     summary_csv = os.path.join("results", f"e2e_summary_{tag}.csv")

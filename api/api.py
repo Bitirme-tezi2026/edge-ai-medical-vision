@@ -1,10 +1,12 @@
 import base64
 import io
 import json
+import logging
 import os
 import sys
 import time
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -14,35 +16,60 @@ import onnxruntime as ort
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.append(str(BASE_DIR))
 
-from src.dataset import CHEXPERT_14_CLASSES
-from src.thermal import _run_vcgencmd, read_cpu_temp, vcgencmd_available
+# Not: src.dataset torch/torchvision import ettiği için sınıf listesi bağımlılıksız src.classes'tan alınır;
+# böylece Grad-CAM istenmediği sürece torch belleğe yüklenmez (RPi 4 2GB).
+from src.cam_utils import (  # noqa: E402
+    attach_gradcam_hook,
+    describe_cam_region,
+    gradcam_map,
+    infer_view,
+    load_cam_model,
+    matching_cam_checkpoint,
+)
+from src.classes import CHEXPERT_14_CLASSES  # noqa: E402
+from src.clinical_prompt import (  # noqa: E402
+    CLOSING_SENTENCE,
+    FALLBACK_TOP_K,
+    LLM_SYSTEM_MESSAGE,
+    build_clinical_prompt,
+)
+from src.thermal import _run_vcgencmd, read_cpu_temp, vcgencmd_available  # noqa: E402
+from src.thresholds import UNCALIBRATED_LABEL, load_threshold_config, thresholds_match_model  # noqa: E402
+
+__all__ = ["CLOSING_SENTENCE", "FALLBACK_TOP_K", "LLM_SYSTEM_MESSAGE", "build_clinical_prompt", "app"]
+
+logger = logging.getLogger("chexpert_api")
+if not logger.handlers:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 DEFAULT_MODEL_PATH = os.getenv("ONNX_MODEL_PATH", str(BASE_DIR / "weights" / "structured_60.onnx"))
 THRESHOLDS_PATH = os.getenv("THRESHOLDS_PATH", str(BASE_DIR / "results" / "thresholds.json"))
 CHECKPOINT_PATH = os.getenv("PTH_CHECKPOINT_PATH", str(BASE_DIR / "checkpoints" / "best_densenet121.pth"))
+# Grad-CAM modeli: "matched" (varsayılan) = sunulan ONNX ile eşleşen budanmış .pth, yoksa baseline;
+# "baseline" = her zaman CHECKPOINT_PATH. GRADCAM_CHECKPOINT_PATH verilirse doğrudan o kullanılır.
+GRADCAM_MODE = os.getenv("GRADCAM_MODE", "matched").lower()
+GRADCAM_CHECKPOINT_PATH = os.getenv("GRADCAM_CHECKPOINT_PATH", "")
 LLM_API_URL = os.getenv("LLM_API_URL", "http://localhost:11434/v1/chat/completions")
 LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "llama3.1:8b")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "120"))
+LLM_SEED = int(os.getenv("LLM_SEED", "42"))
+ORT_INTRA_OP_THREADS = int(os.getenv("ORT_INTRA_OP_THREADS", "0"))  # 0 = ONNX Runtime varsayılanı
+MAX_UPLOAD_MB = float(os.getenv("MAX_UPLOAD_MB", "15"))
+MAX_UPLOAD_BYTES = int(MAX_UPLOAD_MB * 1024 * 1024)
 
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
-# Eşik üstü bulgu yoksa LLM'e verilecek en yüksek olasılıklı eşik altı bulgu sayısı
-FALLBACK_TOP_K = 3
-
 
 def load_thresholds(json_path: str) -> dict[str, float]:
-    if os.path.exists(json_path):
-        with open(json_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data.get("thresholds", data)
-    return {cls_name: 0.50 for cls_name in CHEXPERT_14_CLASSES}
+    """Geriye uyumluluk: yalnızca sınıf -> eşik sözlüğünü döndürür."""
+    return load_threshold_config(json_path)["thresholds"]
 
 
 def create_ort_session(onnx_path: str) -> ort.InferenceSession:
@@ -52,7 +79,10 @@ def create_ort_session(onnx_path: str) -> ort.InferenceSession:
         ort.preload_dlls()
     available = ort.get_available_providers()
     providers = ["CUDAExecutionProvider", "CPUExecutionProvider"] if "CUDAExecutionProvider" in available else ["CPUExecutionProvider"]
-    return ort.InferenceSession(onnx_path, providers=providers)
+    sess_options = ort.SessionOptions()
+    if ORT_INTRA_OP_THREADS > 0:
+        sess_options.intra_op_num_threads = ORT_INTRA_OP_THREADS
+    return ort.InferenceSession(onnx_path, sess_options=sess_options, providers=providers)
 
 
 def preprocess_image(pil_img: Image.Image) -> np.ndarray:
@@ -61,83 +91,6 @@ def preprocess_image(pil_img: Image.Image) -> np.ndarray:
     arr = (arr - IMAGENET_MEAN) / IMAGENET_STD
     arr = np.transpose(arr, (2, 0, 1))
     return np.expand_dims(arr, axis=0)
-
-
-CLOSING_SENTENCE = "Bu değerlendirme, yapay zeka destekli bir ön değerlendirme olup uzman hekim tarafından doğrulanmalıdır."
-LLM_SYSTEM_MESSAGE = (
-    "Resmi Türkçe radyoloji dilinde, yalnızca verilen verilere dayanan tek paragraflık "
-    "klinik değerlendirme yazan karar destek asistanısın."
-)
-
-
-def build_clinical_prompt(
-    detected_findings: list[dict],
-    top_findings: list[dict],
-    gradcam_context: Optional[dict] = None,
-) -> str:
-    """LLM'e gönderilecek 'Klinik Değerlendirme' istemini oluşturur (yan etkisiz, çevrimdışı test edilebilir)."""
-    has_region = bool(gradcam_context) and gradcam_context.get("region") is not None
-
-    # Durum A: en az bir bulgu eşiği aşıyor -> tüm eşik üstü bulgular verilir.
-    # Durum B: hiçbir bulgu eşiği aşmıyor -> en yüksek olasılıklı FALLBACK_TOP_K eşik altı bulgu verilir.
-    if detected_findings:
-        provided = detected_findings
-        n = len(provided)
-        status_label = "eşik üstü"
-        list_header = f"Sana Optimal-F1 eşik değerini aşan {n} bulgu verilmiştir."
-        task = (
-            ("Görev: Bu bulguların birbiriyle klinik ilişkisini sentezle" if n > 1
-             else "Görev: Bu bulguyu klinik açıdan değerlendir")
-            + (" ve Grad-CAM odak bölgesiyle anatomik uyumunu değerlendir." if has_region else ".")
-        )
-    else:
-        provided = top_findings[:FALLBACK_TOP_K]
-        n = len(provided)
-        status_label = "eşik altı"
-        list_header = (
-            f"Hiçbir patoloji Optimal-F1 eşik değerini aşmamıştır; en yakın {n} olasılık aşağıdadır."
-        )
-        task = (
-            "Görev: Eşik değerini aşan bir patoloji saptanmadığını açıkça belirt; eşik altı olasılıklara "
-            "yalnızca kısaca değin ve bunları bulgu olarak sunma."
-            + (" Grad-CAM odak bölgesinden hastalık tanısı çıkarma." if has_region else "")
-        )
-
-    findings_text = "\n".join(
-        f"{i}. {item['class']} (olasılık: %{item['percentage']}, eşik: {item['threshold']}, {status_label})"
-        for i, item in enumerate(provided, start=1)
-    )
-
-    lines = [
-        "Aşağıdaki akciğer röntgeni yapay zeka çıktılarına dayanarak hekim için tek paragraflık bir "
-        "klinik değerlendirme yaz.",
-        "",
-        list_header,
-        findings_text,
-    ]
-    if has_region:
-        lines += ["", f"Odak Bölgesi (Grad-CAM, {gradcam_context['disease']}): {gradcam_context['region']}"]
-    lines += ["", task, ""]
-
-    rules = [
-        "Çıktı, resmi Türkçe radyoloji dilinde 3 ila 4 cümlelik tek bir düz metin paragrafı olmalıdır; "
-        "başlık, Markdown, madde işareti, selamlama veya giriş/kapanış dolgu cümlesi kullanma.",
-        "Destek Cihazları (Support Devices) bir hastalık değildir; tüp, kateter veya hat gibi tıbbi cihaz "
-        "varlığını ifade eder ve patoloji olarak yorumlanmamalıdır.",
-        "Bulgu Yok (No Finding) patoloji yokluğunu ifade eder.",
-        "Verilen listede olmayan hiçbir bulgu, semptom, tedavi önerisi, sayı veya sayısal değer uydurma.",
-    ]
-    if detected_findings:
-        rules.append(f"{n} dışında hiçbir bulgu sayısı veya sıralama belirtme.")
-    if not has_region:
-        rules.append("Odak bölgesi bilgisi verilmemiştir; anatomik konum tahmin etme.")
-    rules += [
-        "Kesin tanı koyma.",
-        f"Paragrafın son cümlesi tam olarak şu olmalıdır: \"{CLOSING_SENTENCE}\"",
-    ]
-    lines.append("KURALLAR:")
-    lines += [f"{i}. {rule}" for i, rule in enumerate(rules, start=1)]
-    return "\n".join(lines)
 
 
 def generate_clinical_summary(
@@ -154,6 +107,7 @@ def generate_clinical_summary(
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.2,
+        "seed": LLM_SEED,
         "max_tokens": 2500,
     }).encode("utf-8")
 
@@ -171,88 +125,74 @@ def generate_clinical_summary(
         return {"status": "ok", "model": LLM_MODEL_NAME, "latency_ms": round(llm_ms, 2), "summary": content}
     except Exception as exc:
         llm_ms = (time.perf_counter() - t0) * 1000.0
+        logger.warning("LLM çağrısı başarısız: %s", exc)
         return {"status": "unavailable", "latency_ms": round(llm_ms, 2), "error": str(exc)}
 
 
 # ----------------- LAZY GRAD-CAM (OPSİYONEL) ----------------- #
 
-_gradcam_state = {"loaded": False, "model": None, "hook": None, "device": None}
+_gradcam_state = {"loaded": False, "model": None, "hook": None, "device": None, "checkpoint": None, "fallback_reason": None}
 
 
-def compute_gradcam(pil_img: Image.Image, target_class_idx: int) -> Optional[tuple[np.ndarray, str]]:
-    """Grad-CAM aktivasyon matrisini hesaplar ve anatomik zon metnini üretir (görsel kodlama yapmaz)."""
-    if not os.path.exists(CHECKPOINT_PATH):
-        return None
+def planned_gradcam_checkpoint() -> str:
+    """Grad-CAM için kullanılması planlanan checkpoint (yükleme denenmeden)."""
+    if GRADCAM_CHECKPOINT_PATH:
+        return GRADCAM_CHECKPOINT_PATH
+    if GRADCAM_MODE == "baseline":
+        return CHECKPOINT_PATH
+    return matching_cam_checkpoint(DEFAULT_MODEL_PATH, CHECKPOINT_PATH)
+
+
+def _ensure_gradcam_model() -> bool:
+    if _gradcam_state["loaded"]:
+        return True
 
     import torch
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    planned = planned_gradcam_checkpoint()
+    candidates = [planned] + ([CHECKPOINT_PATH] if planned != CHECKPOINT_PATH else [])
+    for path in candidates:
+        if not os.path.exists(path):
+            _gradcam_state["fallback_reason"] = f"bulunamadı: {os.path.basename(path)}"
+            continue
+        try:
+            pt_model = load_cam_model(path, device)
+        except Exception as exc:  # ör. torch_pruning kurulu değil
+            logger.warning("Grad-CAM modeli yüklenemedi (%s): %s", path, exc)
+            _gradcam_state["fallback_reason"] = f"{os.path.basename(path)} yüklenemedi: {type(exc).__name__}"
+            continue
+        hook_data = attach_gradcam_hook(pt_model)
+        _gradcam_state.update({"loaded": True, "model": pt_model, "hook": hook_data, "device": device, "checkpoint": path})
+        if path != planned:
+            logger.warning("Grad-CAM yedek checkpoint ile çalışıyor: %s (%s)", path, _gradcam_state["fallback_reason"])
+        else:
+            _gradcam_state["fallback_reason"] = None
+        logger.info("Grad-CAM modeli yüklendi: %s (%s)", path, device)
+        return True
+    return False
+
+
+def compute_gradcam(pil_img: Image.Image, target_class_idx: int, view: str = "frontal") -> Optional[tuple[np.ndarray, str]]:
+    """Grad-CAM aktivasyon matrisini hesaplar ve anatomik zon metnini üretir (görsel kodlama yapmaz)."""
+    if not _ensure_gradcam_model():
+        return None
+
     from torchvision import transforms
-    from src.model import CheXpertDenseNet121
-
-    if not _gradcam_state["loaded"]:
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        pt_model = CheXpertDenseNet121(num_classes=14, pretrained=False)
-        state_dict = torch.load(CHECKPOINT_PATH, map_location=device, weights_only=True)
-        pt_model.load_state_dict(state_dict)
-        pt_model.to(device).eval()
-
-        hook_data = {"activations": None, "gradients": None}
-        target_layer = pt_model.densenet.features.norm5
-
-        def _fh(m, i, o):
-            hook_data["activations"] = o
-            o.register_hook(lambda g: hook_data.update({"gradients": g}))
-
-        target_layer.register_forward_hook(_fh)
-        _gradcam_state.update({"loaded": True, "model": pt_model, "hook": hook_data, "device": device})
 
     pt_model = _gradcam_state["model"]
-    hook_data = _gradcam_state["hook"]
-    device = _gradcam_state["device"]
-
     tf = transforms.Compose([
         transforms.Resize((224, 224)),
         transforms.ToTensor(),
         transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
     ])
-    input_tensor = tf(pil_img).unsqueeze(0).to(device).requires_grad_(True)
-    pt_model.zero_grad()
-    output = pt_model(input_tensor)
-    output[0, target_class_idx].backward()
-
-    gradients = hook_data["gradients"]
-    activations = hook_data["activations"]
-    weights = torch.mean(gradients, dim=[2, 3], keepdim=True)
-    cam = torch.clamp(torch.sum(weights * activations, dim=1).squeeze(), min=0)
-    cam = cam - cam.min()
-    if cam.max() > 0:
-        cam = cam / cam.max()
-    cam_np = cam.detach().cpu().numpy()
-
-    # Bellek (RPi 4 2GB): aktivasyon/gradyan tensörleri ve hesaplama grafiği bir sonraki isteğe kadar tutulmasın
-    hook_data["activations"] = None
-    hook_data["gradients"] = None
-    del output, input_tensor, gradients, activations, weights, cam
-    pt_model.zero_grad(set_to_none=True)
+    input_tensor = tf(pil_img).unsqueeze(0).to(_gradcam_state["device"]).requires_grad_(True)
+    cam_np = gradcam_map(pt_model, _gradcam_state["hook"], input_tensor, target_class_idx)
+    del input_tensor
 
     w, h = pil_img.size
     cam_resized = cv2.resize(cam_np, (w, h))
-
-    high_act = cam_resized >= 0.60
-    if np.any(high_act):
-        ys, xs = np.where(high_act)
-        cx, cy = float(np.mean(xs)) / w, float(np.mean(ys)) / h
-        horiz = (
-            "sağ hemitoraks (radyolojik sağ)"
-            if cx < 0.38
-            else ("sol hemitoraks (radyolojik sol)" if cx > 0.62 else "merkezi mediastinal/kardiyak bölge")
-        )
-        vert = "üst zon (apikal)" if cy < 0.35 else ("alt zon (bazal)" if cy > 0.65 else "orta zon (hiler)")
-        coverage = round(float(np.mean(high_act)) * 100.0, 1)
-        region_desc = f"{horiz}, {vert} (yüksek aktivasyon alanı: %{coverage})"
-    else:
-        region_desc = "belirgin lokalize yüksek aktivasyon odağı saptanmadı (yaygın düşük aktivasyon)"
-
-    return cam_resized, region_desc
+    return cam_resized, describe_cam_region(cam_resized, view)
 
 
 def encode_gradcam_overlay(pil_img: Image.Image, cam_resized: np.ndarray, alpha: float = 0.5) -> str:
@@ -264,8 +204,10 @@ def encode_gradcam_overlay(pil_img: Image.Image, cam_resized: np.ndarray, alpha:
     return f"data:image/jpeg;base64,{base64.b64encode(buffer).decode('utf-8')}"
 
 
-def generate_gradcam_with_region(pil_img: Image.Image, target_class_idx: int, alpha: float = 0.5) -> Optional[tuple[str, str]]:
-    cam_res = compute_gradcam(pil_img, target_class_idx)
+def generate_gradcam_with_region(
+    pil_img: Image.Image, target_class_idx: int, alpha: float = 0.5, view: str = "frontal"
+) -> Optional[tuple[str, str]]:
+    cam_res = compute_gradcam(pil_img, target_class_idx, view=view)
     if cam_res is None:
         return None
     cam_resized, region_desc = cam_res
@@ -282,7 +224,19 @@ def generate_gradcam_optional(pil_img: Image.Image, target_class_idx: int, alpha
 ort_session = create_ort_session(DEFAULT_MODEL_PATH)
 ort_input_name = ort_session.get_inputs()[0].name
 active_provider = ort_session.get_providers()[0]
-OPTIMAL_THRESHOLDS = load_thresholds(THRESHOLDS_PATH)
+THRESHOLD_CONFIG = load_threshold_config(THRESHOLDS_PATH)
+OPTIMAL_THRESHOLDS = THRESHOLD_CONFIG["thresholds"]
+UNCALIBRATED_CLASSES = set(THRESHOLD_CONFIG["uncalibrated_classes"])
+THRESHOLDS_MATCH = thresholds_match_model(THRESHOLD_CONFIG, DEFAULT_MODEL_PATH)
+
+if not THRESHOLD_CONFIG["loaded"]:
+    logger.warning("Eşik dosyası bulunamadı (%s); tüm sınıflar 0.50 eşiğiyle çalışıyor.", THRESHOLDS_PATH)
+elif THRESHOLDS_MATCH is False:
+    logger.warning(
+        "Eşik dosyası '%s' modeli için kalibre edilmiş, ancak sunulan model '%s'. detected_findings ve LLM "
+        "raporları bu model için kalibre edilmemiş eşiklerle üretilecek.",
+        THRESHOLD_CONFIG["model"], os.path.basename(DEFAULT_MODEL_PATH),
+    )
 
 app = FastAPI(
     title="CheXpert Edge-AI & DGX Spark Clinical Inference API",
@@ -320,8 +274,20 @@ def health_check():
         "status": "healthy",
         "model": os.path.basename(DEFAULT_MODEL_PATH),
         "provider": active_provider,
-        "thresholds_loaded": os.path.exists(THRESHOLDS_PATH),
+        "ort_version": ort.__version__,
+        "intra_op_threads": ORT_INTRA_OP_THREADS if ORT_INTRA_OP_THREADS > 0 else "auto",
+        "thresholds_loaded": THRESHOLD_CONFIG["loaded"],
         "thresholds_path": THRESHOLDS_PATH,
+        "thresholds_model": THRESHOLD_CONFIG["model"],
+        "thresholds_match": THRESHOLDS_MATCH,
+        "uncalibrated_classes": sorted(UNCALIBRATED_CLASSES, key=CHEXPERT_14_CLASSES.index),
+        "gradcam_mode": GRADCAM_MODE,
+        "gradcam_checkpoint": os.path.basename(planned_gradcam_checkpoint()),
+        "gradcam_loaded_checkpoint": (
+            os.path.basename(_gradcam_state["checkpoint"]) if _gradcam_state["checkpoint"] else None
+        ),
+        "gradcam_fallback_reason": _gradcam_state["fallback_reason"],
+        "max_upload_mb": MAX_UPLOAD_MB,
     }
 
 
@@ -349,15 +315,26 @@ async def predict_xray(
             "'text' = yalnızca anatomik zon metni (Spatial-Text Bridge; görsel kodlama atlanır)"
         ),
     ),
+    view: Optional[Literal["frontal", "lateral"]] = Query(
+        default=None,
+        description="Görüntü yönü. Verilmezse dosya adından çıkarılır (…lateral… -> lateral, aksi halde frontal).",
+    ),
     generate_report: bool = Query(default=False, description="Yerel LLM ile klinik özet üret"),
 ):
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Lütfen geçerli bir görsel yükleyin.")
 
+    t_start = time.perf_counter()
+    contents = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=f"Görsel boyutu {MAX_UPLOAD_MB:.0f} MB sınırını aşıyor.")
     try:
-        t_start = time.perf_counter()
-        contents = await file.read()
         pil_img = Image.open(io.BytesIO(contents)).convert("RGB")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise HTTPException(status_code=400, detail="Görsel çözümlenemedi; desteklenen bir görüntü dosyası yükleyin.")
+    resolved_view = infer_view(file.filename, view)
+
+    try:
         input_np = preprocess_image(pil_img)
         t_pre = time.perf_counter()
 
@@ -378,7 +355,10 @@ async def predict_xray(
                 "percentage": round(p_val * 100, 2),
                 "threshold": th,
                 "detected": is_detected,
+                "calibrated": c_name not in UNCALIBRATED_CLASSES,
             }
+            if c_name in UNCALIBRATED_CLASSES:
+                entry["calibration_note"] = UNCALIBRATED_LABEL
             results[c_name] = entry
             if c_name != "No Finding":
                 ranked_findings.append({"class": c_name, **entry})
@@ -402,6 +382,8 @@ async def predict_xray(
         response_payload = {
             "model": os.path.basename(DEFAULT_MODEL_PATH),
             "provider": active_provider,
+            "view": resolved_view,
+            "thresholds_match": THRESHOLDS_MATCH,
             "detected_findings": detected_findings,
             "predictions": results,
             "timing_ms": timing,
@@ -413,7 +395,7 @@ async def predict_xray(
             cam_idx = CHEXPERT_14_CLASSES.index(cam_disease)
 
             t_cam0 = time.perf_counter()
-            cam_res = compute_gradcam(pil_img, cam_idx)
+            cam_res = compute_gradcam(pil_img, cam_idx, view=resolved_view)
             t_cam1 = time.perf_counter()
             timing["gradcam_ms"] = _ms(t_cam0, t_cam1)
 
@@ -427,6 +409,9 @@ async def predict_xray(
 
             response_payload["focus_disease_gradcam"] = cam_disease
             response_payload["gradcam_format"] = gradcam_format
+            response_payload["gradcam_checkpoint"] = (
+                os.path.basename(_gradcam_state["checkpoint"]) if _gradcam_state["checkpoint"] else None
+            )
             response_payload["gradcam_region"] = cam_region
             response_payload["gradcam_image"] = cam_img
             gradcam_context = {"disease": cam_disease, "region": cam_region}
@@ -441,5 +426,7 @@ async def predict_xray(
         timing["total_server_ms"] = _ms(t_start, time.perf_counter())
         return response_payload
 
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"İşlem hatası: {str(exc)}")
+    except Exception:
+        error_id = uuid.uuid4().hex[:8]
+        logger.exception("/predict işlenirken hata (hata kimliği: %s)", error_id)
+        raise HTTPException(status_code=500, detail=f"Sunucu iç hatası (hata kimliği: {error_id}).")
