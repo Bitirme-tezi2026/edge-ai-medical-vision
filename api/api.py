@@ -20,6 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.append(str(BASE_DIR))
 
 from src.dataset import CHEXPERT_14_CLASSES
+from src.thermal import _run_vcgencmd, read_cpu_temp, vcgencmd_available
 
 DEFAULT_MODEL_PATH = os.getenv("ONNX_MODEL_PATH", str(BASE_DIR / "weights" / "structured_60.onnx"))
 THRESHOLDS_PATH = os.getenv("THRESHOLDS_PATH", str(BASE_DIR / "results" / "thresholds.json"))
@@ -27,6 +28,7 @@ CHECKPOINT_PATH = os.getenv("PTH_CHECKPOINT_PATH", str(BASE_DIR / "checkpoints" 
 LLM_API_URL = os.getenv("LLM_API_URL", "http://localhost:11434/v1/chat/completions")
 LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "llama3.1:8b")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
+LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "120"))
 
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
@@ -162,7 +164,7 @@ def generate_clinical_summary(
     req = urllib.request.Request(LLM_API_URL, data=payload, headers=headers, method="POST")
     t0 = time.perf_counter()
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_S) as resp:
             body = json.loads(resp.read().decode("utf-8"))
         llm_ms = (time.perf_counter() - t0) * 1000.0
         content = body["choices"][0]["message"]["content"].strip()
@@ -224,9 +226,16 @@ def compute_gradcam(pil_img: Image.Image, target_class_idx: int) -> Optional[tup
     cam = cam - cam.min()
     if cam.max() > 0:
         cam = cam / cam.max()
+    cam_np = cam.detach().cpu().numpy()
+
+    # Bellek (RPi 4 2GB): aktivasyon/gradyan tensörleri ve hesaplama grafiği bir sonraki isteğe kadar tutulmasın
+    hook_data["activations"] = None
+    hook_data["gradients"] = None
+    del output, input_tensor, gradients, activations, weights, cam
+    pt_model.zero_grad(set_to_none=True)
 
     w, h = pil_img.size
-    cam_resized = cv2.resize(cam.detach().cpu().numpy(), (w, h))
+    cam_resized = cv2.resize(cam_np, (w, h))
 
     high_act = cam_resized >= 0.60
     if np.any(high_act):
@@ -311,7 +320,17 @@ def health_check():
         "status": "healthy",
         "model": os.path.basename(DEFAULT_MODEL_PATH),
         "provider": active_provider,
+        "thresholds_loaded": os.path.exists(THRESHOLDS_PATH),
+        "thresholds_path": THRESHOLDS_PATH,
     }
+
+
+@app.get("/thermal")
+def thermal_status():
+    """Sunucu CPU sıcaklığı ve throttle durumu (vcgencmd yalnızca Raspberry Pi'de; diğer sistemlerde available=false)."""
+    if not vcgencmd_available():
+        return {"available": False, "temp_c": None, "throttled": None}
+    return {"available": True, "temp_c": read_cpu_temp(), "throttled": _run_vcgencmd("get_throttled")}
 
 
 def _ms(t_from: float, t_to: float) -> float:

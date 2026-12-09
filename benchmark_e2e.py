@@ -1,12 +1,22 @@
 import argparse
 import csv
 import os
+import re
 import time
+from typing import Optional
+
 import numpy as np
 import pandas as pd
 import requests
 
-from src.thermal import report_throttled, wait_for_cooldown
+from src.thermal import (
+    COOLDOWN_INTERVAL_S,
+    COOLDOWN_THRESHOLD_C,
+    COOLDOWN_TIMEOUT_S,
+    THROTTLE_BITS,
+    report_throttled,
+    wait_for_cooldown,
+)
 
 
 def resolve_data_root(user_root: str) -> str:
@@ -15,6 +25,73 @@ def resolve_data_root(user_root: str) -> str:
     if os.path.exists(r"E:\Kaggle-VeriSeti-Tez"):
         return r"E:\Kaggle-VeriSeti-Tez"
     return "data"
+
+
+# ----------------- UZAK (SUNUCU TARAFI) ISIL KONTROL ----------------- #
+
+def fetch_remote_thermal(base_url: str) -> Optional[dict]:
+    """Sunucunun /thermal ucunu okur; uç yoksa (eski sunucu) veya erişilemezse None döner."""
+    try:
+        resp = requests.get(f"{base_url}/thermal", timeout=10)
+        if resp.status_code != 200:
+            return None
+        return resp.json()
+    except (requests.RequestException, ValueError):
+        return None
+
+
+def remote_wait_for_cooldown(base_url: str, label: str) -> bool:
+    """Sunucu CPU'su eşiğin altına inene kadar bekler. Uzak ölçüm yapılamazsa False döner."""
+    info = fetch_remote_thermal(base_url)
+    if not info or not info.get("available") or info.get("temp_c") is None:
+        return False
+
+    start_temp = temp = float(info["temp_c"])
+    waited = 0.0
+    while temp >= COOLDOWN_THRESHOLD_C and waited < COOLDOWN_TIMEOUT_S:
+        time.sleep(COOLDOWN_INTERVAL_S)
+        waited += COOLDOWN_INTERVAL_S
+        info = fetch_remote_thermal(base_url)
+        if not info or info.get("temp_c") is None:
+            break
+        temp = float(info["temp_c"])
+
+    print(f"[Soğuma/uzak] {label} | başlangıç {start_temp:.1f}°C -> bitiş {temp:.1f}°C ({waited:.0f} sn)")
+    if temp >= COOLDOWN_THRESHOLD_C:
+        print(f"[Soğuma/uzak] UYARI: {COOLDOWN_TIMEOUT_S:.0f} sn içinde {COOLDOWN_THRESHOLD_C:.0f}°C altına "
+              "inilemedi, teste devam ediliyor.")
+    return True
+
+
+def remote_report_throttled(base_url: str) -> bool:
+    """Sunucunun vcgencmd get_throttled çıktısını raporlar. Uzak ölçüm yapılamazsa False döner."""
+    info = fetch_remote_thermal(base_url)
+    text = info.get("throttled") if info and info.get("available") else None
+    if not text:
+        return False
+
+    match = re.search(r"throttled=(0x[0-9a-fA-F]+)", text)
+    if not match:
+        print(f"[Throttling/uzak] Ayrıştırılamayan çıktı: {text}")
+        return True
+    value = int(match.group(1), 16)
+    if value == 0:
+        print(f"[Throttling/uzak] {text} -> throttling yok (0x0)")
+        return True
+    print(f"[Throttling/uzak] {text} -> UYARI: 0x0 değil, ölçümler kısıtlamadan etkilenmiş olabilir!")
+    for bit, meaning in THROTTLE_BITS.items():
+        if value & (1 << bit):
+            print(f"    bit {bit}: {meaning}")
+    return True
+
+
+# ----------------- BENCHMARK ----------------- #
+
+def _llm_status(data: dict, generate_report: bool) -> str:
+    if not generate_report:
+        return ""
+    report = data.get("clinical_report")
+    return str(report.get("status", "missing")) if isinstance(report, dict) else "missing"
 
 
 def run_e2e_benchmark(
@@ -26,6 +103,8 @@ def run_e2e_benchmark(
     include_gradcam: bool = False,
     generate_report: bool = False,
     gradcam_format: str = "image",
+    timeout_s: float = 60.0,
+    remote_thermal: bool = False,
 ):
     resolved_root = resolve_data_root(data_root)
     valid_csv = os.path.join(resolved_root, "valid.csv")
@@ -41,19 +120,29 @@ def run_e2e_benchmark(
     print(f"Sunucu Modeli   : {health_info.get('model')} ({health_info.get('provider')})")
     print(f"Senaryo Etiketi : {tag}")
     print(f"Grad-CAM / LLM  : gradcam={include_gradcam} ({gradcam_format}), report={generate_report}")
+    print(f"İstek zaman aşımı: {timeout_s:.0f} sn")
+    if health_info.get("thresholds_loaded") is False:
+        print(f"UYARI: Sunucu eşik dosyasını bulamadı ({health_info.get('thresholds_path')}); tüm sınıflar 0.5 eşiğiyle çalışıyor!")
 
     df = pd.read_csv(valid_csv)
-    image_paths = []
+    image_items = []
+    missing = 0
     for rel_path in df["Path"]:
         clean_rel = rel_path.replace("CheXpert-v1.0-small/", "")
         full_path = os.path.join(resolved_root, clean_rel)
         if os.path.exists(full_path):
-            image_paths.append(full_path)
+            image_items.append((clean_rel, full_path))
+        else:
+            missing += 1
+
+    if missing:
+        print(f"UYARI: valid.csv içindeki {missing} görüntü diskte bulunamadı ve atlandı "
+              f"(veri kökü: {resolved_root}); cihazlar arası görüntü kümesi farklı olabilir!")
 
     if max_images > 0:
-        image_paths = image_paths[:max_images]
+        image_items = image_items[:max_images]
 
-    if not image_paths:
+    if not image_items:
         raise RuntimeError("Test edilecek doğrulama görseli bulunamadı.")
 
     predict_endpoint = f"{base_url}/predict"
@@ -65,51 +154,106 @@ def run_e2e_benchmark(
         # Eski sunucularla uyumluluk için yalnızca Grad-CAM açıkken gönderilir
         params["gradcam_format"] = gradcam_format
 
-    wait_for_cooldown(str(health_info.get("model")))
+    use_remote_thermal = False
+    if remote_thermal:
+        use_remote_thermal = remote_wait_for_cooldown(base_url, str(health_info.get("model")))
+        if not use_remote_thermal:
+            print("[Soğuma/uzak] Sunucuda /thermal yok veya vcgencmd kullanılamıyor; yerel kontrole dönülüyor.")
+    if not use_remote_thermal:
+        wait_for_cooldown(str(health_info.get("model")))
 
     print(f"\n{warmup_runs} adet ısınma (warm-up) isteği gönderiliyor...")
-    for i in range(min(warmup_runs, len(image_paths))):
-        with open(image_paths[i], "rb") as f:
-            requests.post(predict_endpoint, files={"file": ("xray.jpg", f, "image/jpeg")}, params=params, timeout=60)
+    warmup_failures = 0
+    for i in range(min(warmup_runs, len(image_items))):
+        try:
+            with open(image_items[i][1], "rb") as f:
+                w_resp = requests.post(predict_endpoint, files={"file": ("xray.jpg", f, "image/jpeg")},
+                                       params=params, timeout=timeout_s)
+            w_resp.raise_for_status()
+            w_status = _llm_status(w_resp.json(), generate_report)
+            if generate_report and w_status != "ok":
+                warmup_failures += 1
+                print(f"  UYARI: ısınma isteği {i}: LLM durumu '{w_status}'")
+        except (requests.RequestException, ValueError) as exc:
+            warmup_failures += 1
+            print(f"  UYARI: ısınma isteği {i} başarısız: {exc}")
+    if warmup_failures:
+        print(f"UYARI: {warmup_failures} ısınma isteği başarısız oldu; ölçüm sonuçlarını dikkatle değerlendirin.")
 
-    print(f"{len(image_paths)} görüntü için uçtan uca (E2E) test başlatılıyor...")
+    print(f"{len(image_items)} görüntü için uçtan uca (E2E) test başlatılıyor...")
     records = []
-    for idx, img_path in enumerate(image_paths):
-        with open(img_path, "rb") as f:
-            img_bytes = f.read()
+    try:
+        for idx, (rel_path, img_path) in enumerate(image_items):
+            with open(img_path, "rb") as f:
+                img_bytes = f.read()
 
-        t0 = time.perf_counter()
-        resp = requests.post(
-            predict_endpoint,
-            files={"file": (os.path.basename(img_path), img_bytes, "image/jpeg")},
-            params=params,
-            timeout=60,
-        )
-        t1 = time.perf_counter()
-        resp.raise_for_status()
+            t0 = time.perf_counter()
+            try:
+                resp = requests.post(
+                    predict_endpoint,
+                    files={"file": (os.path.basename(img_path), img_bytes, "image/jpeg")},
+                    params=params,
+                    timeout=timeout_s,
+                )
+                t1 = time.perf_counter()
+                resp.raise_for_status()
+                data = resp.json()
+            except (requests.RequestException, ValueError) as exc:
+                t1 = time.perf_counter()
+                print(f"  HATA: görüntü {idx} ({rel_path}) başarısız: {exc}")
+                records.append({
+                    "image_idx": idx,
+                    "client_e2e_ms": round((t1 - t0) * 1000.0, 2),
+                    "network_overhead_ms": None,
+                    "server_total_ms": None,
+                    "preprocess_ms": None,
+                    "inference_ms": None,
+                    "postprocess_ms": None,
+                    "llm_latency_ms": None,
+                    "gradcam_ms": None,
+                    "encode_ms": None,
+                    "llm_ms": None,
+                    "ok": False,
+                    "error": str(exc)[:200],
+                    "llm_status": "",
+                    "image_path": rel_path,
+                })
+                continue
 
-        data = resp.json()
-        timing = data.get("timing_ms", {})
-        client_e2e_ms = (t1 - t0) * 1000.0
-        server_total_ms = float(timing.get("total_server_ms", 0.0))
-        network_ms = max(0.0, client_e2e_ms - server_total_ms)
+            timing = data.get("timing_ms", {})
+            client_e2e_ms = (t1 - t0) * 1000.0
+            server_total_ms = float(timing.get("total_server_ms", 0.0))
+            network_ms = max(0.0, client_e2e_ms - server_total_ms)
 
-        llm_info = data.get("clinical_report", {})
-        llm_ms = float(llm_info.get("latency_ms", 0.0)) if isinstance(llm_info, dict) else 0.0
+            llm_info = data.get("clinical_report", {})
+            llm_ms = float(llm_info.get("latency_ms", 0.0)) if isinstance(llm_info, dict) else 0.0
+            llm_status = _llm_status(data, generate_report)
+            if generate_report and llm_status != "ok":
+                print(f"  UYARI: görüntü {idx}: LLM durumu '{llm_status}' "
+                      f"({llm_info.get('error', '') if isinstance(llm_info, dict) else ''})")
 
-        records.append({
-            "image_idx": idx,
-            "client_e2e_ms": round(client_e2e_ms, 2),
-            "network_overhead_ms": round(network_ms, 2),
-            "server_total_ms": round(server_total_ms, 2),
-            "preprocess_ms": round(float(timing.get("preprocess_ms", 0.0)), 2),
-            "inference_ms": round(float(timing.get("inference_ms", 0.0)), 2),
-            "postprocess_ms": round(float(timing.get("postprocess_ms", 0.0)), 2),
-            "llm_latency_ms": round(llm_ms, 2),
-            "gradcam_ms": round(float(timing.get("gradcam_ms", 0.0)), 2),
-            "encode_ms": round(float(timing.get("encode_ms", 0.0)), 2),
-            "llm_ms": round(float(timing.get("llm_ms", 0.0)), 2),
-        })
+            records.append({
+                "image_idx": idx,
+                "client_e2e_ms": round(client_e2e_ms, 2),
+                "network_overhead_ms": round(network_ms, 2),
+                "server_total_ms": round(server_total_ms, 2),
+                "preprocess_ms": round(float(timing.get("preprocess_ms", 0.0)), 2),
+                "inference_ms": round(float(timing.get("inference_ms", 0.0)), 2),
+                "postprocess_ms": round(float(timing.get("postprocess_ms", 0.0)), 2),
+                "llm_latency_ms": round(llm_ms, 2),
+                "gradcam_ms": round(float(timing.get("gradcam_ms", 0.0)), 2),
+                "encode_ms": round(float(timing.get("encode_ms", 0.0)), 2),
+                "llm_ms": round(float(timing.get("llm_ms", 0.0)), 2),
+                "ok": True,
+                "error": "",
+                "llm_status": llm_status,
+                "image_path": rel_path,
+            })
+    except KeyboardInterrupt:
+        print(f"\nKullanıcı tarafından durduruldu; {len(records)} kayıt yazılıyor.")
+
+    if not records:
+        raise RuntimeError("Hiç ölçüm kaydı alınamadı.")
 
     os.makedirs("results", exist_ok=True)
     detail_csv = os.path.join("results", f"e2e_details_{tag}.csv")
@@ -118,17 +262,25 @@ def run_e2e_benchmark(
         writer.writeheader()
         writer.writerows(records)
 
-    def stats(col: str):
-        arr = np.array([r[col] for r in records])
+    ok_records = [r for r in records if r["ok"]]
+    failed_requests = len(records) - len(ok_records)
+    # LLM istatistikleri yalnızca başarılı (status == "ok") raporlardan hesaplanır
+    llm_ok_records = [r for r in ok_records if r["llm_status"] == "ok"] if generate_report else ok_records
+    llm_failures = (len(ok_records) - len(llm_ok_records)) if generate_report else 0
+
+    def stats(col: str, rows: list):
+        if not rows:
+            return None, None, None
+        arr = np.array([r[col] for r in rows], dtype=float)
         return round(float(np.mean(arr)), 2), round(float(np.percentile(arr, 50)), 2), round(float(np.percentile(arr, 95)), 2)
 
-    e2e_mean, e2e_p50, e2e_p95 = stats("client_e2e_ms")
-    net_mean, net_p50, _ = stats("network_overhead_ms")
-    srv_mean, srv_p50, _ = stats("server_total_ms")
-    inf_mean, inf_p50, _ = stats("inference_ms")
-    llm_mean, _, _ = stats("llm_latency_ms")
-    cam_mean, _, _ = stats("gradcam_ms")
-    enc_mean, _, _ = stats("encode_ms")
+    e2e_mean, e2e_p50, e2e_p95 = stats("client_e2e_ms", ok_records)
+    net_mean, net_p50, _ = stats("network_overhead_ms", ok_records)
+    srv_mean, srv_p50, _ = stats("server_total_ms", ok_records)
+    inf_mean, inf_p50, _ = stats("inference_ms", ok_records)
+    llm_mean, _, _ = stats("llm_latency_ms", llm_ok_records)
+    cam_mean, _, _ = stats("gradcam_ms", ok_records)
+    enc_mean, _, _ = stats("encode_ms", ok_records)
 
     summary_row = {
         "tag": tag,
@@ -147,10 +299,12 @@ def run_e2e_benchmark(
         "inference_mean_ms": inf_mean,
         "inference_p50_ms": inf_p50,
         "llm_mean_ms": llm_mean,
-        "effective_throughput_rps": round(1000.0 / e2e_mean, 2) if e2e_mean > 0 else 0.0,
+        "effective_throughput_rps": round(1000.0 / e2e_mean, 2) if e2e_mean else 0.0,
         "gradcam_format": gradcam_format if include_gradcam else "",
         "gradcam_mean_ms": cam_mean,
         "encode_mean_ms": enc_mean,
+        "failed_requests": failed_requests,
+        "llm_failures": llm_failures,
     }
 
     summary_csv = os.path.join("results", f"e2e_summary_{tag}.csv")
@@ -165,9 +319,13 @@ def run_e2e_benchmark(
     for k, v in summary_row.items():
         print(f"{k:<26}: {v}")
     print("=" * 72)
+    if failed_requests or llm_failures:
+        print(f"UYARI: {failed_requests} istek başarısız, {llm_failures} LLM raporu başarısız; "
+              "bu satırlar ortalamalara dahil edilmedi.")
     print(f"Detaylı kayıtlar : {detail_csv}")
     print(f"Özet tablo       : {summary_csv}")
-    report_throttled()
+    if not (use_remote_thermal and remote_report_throttled(base_url)):
+        report_throttled()
 
 
 if __name__ == "__main__":
@@ -181,6 +339,10 @@ if __name__ == "__main__":
     parser.add_argument("--report", action="store_true", help="Enable local LLM clinical summary")
     parser.add_argument("--gradcam-format", choices=["image", "text"], default="image",
                         help="Grad-CAM output: image (zone text + Base64 heatmap) or text (zone text only)")
+    parser.add_argument("--timeout", type=float, default=60.0,
+                        help="Per-request HTTP timeout in seconds (use ~180 with --report)")
+    parser.add_argument("--remote-thermal", action="store_true",
+                        help="Wait for server-side (/thermal) cooldown instead of the local CPU (remote RPi server)")
     args = parser.parse_args()
 
     run_e2e_benchmark(
@@ -192,4 +354,6 @@ if __name__ == "__main__":
         include_gradcam=args.gradcam,
         generate_report=args.report,
         gradcam_format=args.gradcam_format,
+        timeout_s=args.timeout,
+        remote_thermal=args.remote_thermal,
     )
