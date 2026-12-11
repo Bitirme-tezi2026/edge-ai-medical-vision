@@ -1,0 +1,99 @@
+model,class,positives,auroc,ci_lo,ci_hi,delong_p_vs_baseline,ece,low_support
+baseline_densenet121.onnx,No Finding,38,0.8898,0.8402,0.9382,,0.0558,False
+baseline_densenet121.onnx,Enlarged Cardiomediastinum,109,0.5036,0.425,0.5794,,0.4211,False
+baseline_densenet121.onnx,Cardiomegaly,68,0.7937,0.7208,0.8618,,0.2051,False
+baseline_densenet121.onnx,Lung Opacity,126,0.9217,0.8829,0.9524,,0.1916,False
+baseline_densenet121.onnx,Lung Lesion,1,0.6953,,,,0.0346,True
+baseline_densenet121.onnx,Edema,45,0.9358,0.8973,0.9676,,0.0746,False
+baseline_densenet121.onnx,Consolidation,33,0.9089,0.8604,0.9491,,0.0909,False
+baseline_densenet121.onnx,Pneumonia,8,0.6897,0.4366,0.9236,,0.0176,True
+baseline_densenet121.onnx,Atelectasis,80,0.8308,0.768,0.8817,,0.0796,False
+baseline_densenet121.onnx,Pneumothorax,8,0.9159,0.8538,0.9914,,0.0389,True
+baseline_densenet121.onnx,Pleural Effusion,67,0.9318,0.8963,0.9586,,0.0985,False
+baseline_densenet121.onnx,Pleural Other,1,0.9528,,,,0.0098,True
+baseline_densenet121.onnx,Fracture,0,,,,,0.0487,True
+baseline_densenet121.onnx,Support Devices,107,0.9413,0.9085,0.9687,,0.0535,False
+structured_20.onnx,No Finding,38,0.8569,0.7983,0.9138,0.0065,0.0577,False
+structured_20.onnx,Enlarged Cardiomediastinum,109,0.4533,0.3771,0.5256,0.0118,0.4168,False
+structured_20.onnx,Cardiomegaly,68,0.8128,0.7425,0.8796,0.2037,0.2104,False
+structured_20.onnx,Lung Opacity,126,0.8949,0.8453,0.933,0.0076,0.179,False
+structured_20.onnx,Lung Lesion,1,0.5236,,,,0.039,True
+structured_20.onnx,Edema,45,0.9271,0.8876,0.9625,0.1944,0.0507,False
+structured_20.onnx,Consolidation,33,0.9171,0.8738,0.9535,0.605,0.0869,False
+structured_20.onnx,Pneumonia,8,0.7815,0.6546,0.8904,0.1786,0.0169,True
+structured_20.onnx,Atelectasis,80,0.839,0.7812,0.8894,0.4585,0.1154,False
+structured_20.onnx,Pneumothorax,8,0.7782,0.6296,0.9823,0.0152,0.0416,True
+structured_20.onnx,Pleural Effusion,67,0.9273,0.889,0.9587,0.5644,0.0578,False
+structured_20.onnx,Pleural Other,1,0.9657,,,,0.0165,True
+structured_20.onnx,Fracture,0,,,,,0.0606,True
+structured_20.onnx,Support Devices,107,0.9269,0.8881,0.9622,0.0321,0.0803,False
+structured_40.onnx,No Finding,38,0.8751,0.8215,0.9313,0.1539,0.055,False
+structured_40.onnx,Enlarged Cardiomediastinum,109,0.5587,0.4725,0.6402,0.0175,0.4202,False
+structured_40.onnx,Cardiomegaly,68,0.8123,0.7489,0.8721,0.2526,0.1975,False
+structured_40.onnx,Lung Opacity,126,0.9215,0.8783,0.9534,0.9789,0.1646,False
+structured_40.onnx,Lung Lesion,1,0.176,,,,0.0376,True
+structured_40.onnx,Edema,45,0.9309,0.886,0.9699,0.5635,0.0924,False
+structured_40.onnx,Consolidation,33,0.9124,0.8685,0.949,0.7669,0.1081,False
+structured_40.onnx,Pneumonia,8,0.7163,0.5294,0.8792,0.6972,0.0165,True
+structured_40.onnx,Atelectasis,80,0.7982,0.7342,0.8552,0.0208,0.0945,False
+structured_40.onnx,Pneumothorax,8,0.7666,0.5792,0.9854,0.0342,0.0361,True
+structured_40.onnx,Pleural Effusion,67,0.9288,0.8944,0.9569,0.6456,0.0871,False
+structured_40.onnx,Pleural Other,1,0.9142,,,,0.0119,True
+structured_40.onnx,Fracture,0,,,,,0.0479,True
+structured_40.onnx,Support Devices,107,0.9297,0.8932,0.9611,0.1377,0.089,False
+structured_60.onnx,No Finding,38,0.9119,0.8686,0.9553,0.0827,0.0581,False
+structured_60.onnx,Enlarged Cardiomediastinum,109,0.5406,0.4665,0.6156,0.1835,0.4216,False
+structured_60.onnx,Cardiomegaly,68,0.8071,0.7402,0.8691,0.3945,0.1877,False
+structured_60.onnx,Lung Opacity,126,0.9117,0.8656,0.949,0.3495,0.1685,False
+structured_60.onnx,Lung Lesion,1,0.4292,,,,0.0325,True
+structured_60.onnx,Edema,45,0.9229,0.8795,0.9591,0.1867,0.0844,False
+structured_60.onnx,Consolidation,33,0.9412,0.9012,0.973,0.0485,0.1031,False
+structured_60.onnx,Pneumonia,8,0.7035,0.543,0.8572,0.9071,0.0135,True
+structured_60.onnx,Atelectasis,80,0.8347,0.7675,0.887,0.794,0.0814,False
+structured_60.onnx,Pneumothorax,8,0.7174,0.5261,0.9754,0.0068,0.0338,True
+structured_60.onnx,Pleural Effusion,67,0.9173,0.8778,0.9486,0.1634,0.0745,False
+structured_60.onnx,Pleural Other,1,0.97,,,,0.012,True
+structured_60.onnx,Fracture,0,,,,,0.0433,True
+structured_60.onnx,Support Devices,107,0.9225,0.882,0.9563,0.1157,0.1003,False
+unstructured_20.onnx,No Finding,38,0.8704,0.8158,0.9251,0.19,0.0649,False
+unstructured_20.onnx,Enlarged Cardiomediastinum,109,0.5787,0.4998,0.6521,0.0003,0.4268,False
+unstructured_20.onnx,Cardiomegaly,68,0.8109,0.745,0.8738,0.3021,0.2016,False
+unstructured_20.onnx,Lung Opacity,126,0.9023,0.8608,0.9387,0.0548,0.1753,False
+unstructured_20.onnx,Lung Lesion,1,0.5494,,,,0.0345,True
+unstructured_20.onnx,Edema,45,0.9088,0.8654,0.9509,0.0237,0.1023,False
+unstructured_20.onnx,Consolidation,33,0.8762,0.8229,0.9249,0.037,0.0875,False
+unstructured_20.onnx,Pneumonia,8,0.6515,0.3969,0.8517,0.4834,0.0158,True
+unstructured_20.onnx,Atelectasis,80,0.8101,0.7459,0.8672,0.0854,0.0992,False
+unstructured_20.onnx,Pneumothorax,8,0.8744,0.7961,0.9845,0.249,0.0321,True
+unstructured_20.onnx,Pleural Effusion,67,0.9204,0.8808,0.9512,0.111,0.075,False
+unstructured_20.onnx,Pleural Other,1,0.8798,,,,0.0117,True
+unstructured_20.onnx,Fracture,0,,,,,0.0424,True
+unstructured_20.onnx,Support Devices,107,0.9536,0.9265,0.9764,0.0663,0.0873,False
+unstructured_40.onnx,No Finding,38,0.8872,0.8399,0.9341,0.7619,0.0569,False
+unstructured_40.onnx,Enlarged Cardiomediastinum,109,0.5281,0.4506,0.6031,0.2071,0.4232,False
+unstructured_40.onnx,Cardiomegaly,68,0.7764,0.7067,0.8435,0.2523,0.2031,False
+unstructured_40.onnx,Lung Opacity,126,0.9058,0.8623,0.9435,0.08,0.1741,False
+unstructured_40.onnx,Lung Lesion,1,0.8755,,,,0.0446,True
+unstructured_40.onnx,Edema,45,0.9307,0.8898,0.9663,0.5161,0.0696,False
+unstructured_40.onnx,Consolidation,33,0.9049,0.8584,0.9455,0.7028,0.0968,False
+unstructured_40.onnx,Pneumonia,8,0.698,0.5226,0.8522,0.8843,0.0114,True
+unstructured_40.onnx,Atelectasis,80,0.7634,0.6915,0.8282,0.0,0.0566,False
+unstructured_40.onnx,Pneumothorax,8,0.8258,0.6419,0.9955,0.237,0.0339,True
+unstructured_40.onnx,Pleural Effusion,67,0.9162,0.8757,0.9468,0.0255,0.0689,False
+unstructured_40.onnx,Pleural Other,1,0.9871,,,,0.0128,True
+unstructured_40.onnx,Fracture,0,,,,,0.0381,True
+unstructured_40.onnx,Support Devices,107,0.9355,0.901,0.9649,0.3143,0.0654,False
+unstructured_60.onnx,No Finding,38,0.8747,0.824,0.9266,0.1109,0.0786,False
+unstructured_60.onnx,Enlarged Cardiomediastinum,109,0.5613,0.4843,0.6356,0.0014,0.433,False
+unstructured_60.onnx,Cardiomegaly,68,0.7813,0.7084,0.8485,0.2997,0.1984,False
+unstructured_60.onnx,Lung Opacity,126,0.8968,0.8479,0.9358,0.0193,0.1778,False
+unstructured_60.onnx,Lung Lesion,1,0.3348,,,,0.0399,True
+unstructured_60.onnx,Edema,45,0.9406,0.9075,0.9687,0.4862,0.1047,False
+unstructured_60.onnx,Consolidation,33,0.891,0.8399,0.9349,0.1408,0.0855,False
+unstructured_60.onnx,Pneumonia,8,0.7323,0.5307,0.9202,0.418,0.0216,True
+unstructured_60.onnx,Atelectasis,80,0.8002,0.7295,0.8598,0.0054,0.0839,False
+unstructured_60.onnx,Pneumothorax,8,0.8955,0.7935,0.9939,0.6716,0.0296,True
+unstructured_60.onnx,Pleural Effusion,67,0.9155,0.8731,0.9476,0.0321,0.0776,False
+unstructured_60.onnx,Pleural Other,1,0.9528,,,,0.0096,True
+unstructured_60.onnx,Fracture,0,,,,,0.0423,True
+unstructured_60.onnx,Support Devices,107,0.955,0.9291,0.9765,0.0134,0.07,False

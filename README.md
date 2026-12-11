@@ -1,0 +1,223 @@
+# CheXpert-EdgeAI: Pruned DenseNet-121 for Chest X-ray Triage from Edge to Cloud
+
+> **TR özet:** CheXpert üzerinde eğitilmiş 14 sınıflı bir DenseNet-121 modeli yapısal ve yapısal olmayan budama ile
+> sıkıştırılır, ONNX'e aktarılır ve RTX 3080, masaüstü CPU, Raspberry Pi 4 ve NVIDIA DGX Spark üzerinde
+> doğruluk–gecikme ödünleşimi ölçülür. Model, Grad-CAM tabanlı "uzamsal-metin köprüsü" (spatial-text bridge) ve
+> yerel LLM klinik ön değerlendirmesi sunan bir FastAPI servisiyle uçtan uca test edilir. Kod yorumları,
+> günlükler ve API mesajları Türkçedir.
+
+This repository is a graduation thesis project. It studies how far a CheXpert DenseNet-121 classifier can be compressed
+(structured and unstructured pruning, ONNX Runtime) before diagnostic accuracy degrades, and what that buys in latency,
+memory and payload size on four hardware tiers: Raspberry Pi 4 (2 GB), a desktop CPU, an RTX 3080 and a DGX Spark.
+
+- [Pipeline](#pipeline)
+- [Repository layout](#repository-layout)
+- [Setup](#setup)
+- [Data and weights](#data-and-weights)
+- [Runbook](#runbook)
+- [Methodology notes](#methodology-notes-read-before-citing-numbers)
+- [Hardware and software environment](#hardware-and-software-environment)
+- [License and citation](#license-and-citation)
+
+---
+
+## Pipeline
+
+```mermaid
+flowchart LR
+    A[CheXpert train.csv<br/>U-Ones: Atelectasis, Edema<br/>U-Zeros: others] --> B[train.py<br/>DenseNet-121, AdamW, AMP]
+    B --> C[checkpoints/best_densenet121.pth]
+    C --> D[src/optimize.py<br/>L1 unstructured 20/40/60%<br/>channel pruning 20/40/60%<br/>+2 epoch fine-tune]
+    D --> E[weights/*.onnx<br/>opset 17, dynamic batch]
+    E --> F[evaluate.py / evaluate_all.py<br/>AUROC, Optimal-F1 thresholds]
+    E --> G[Phase 1: benchmark_onnx.py<br/>pure inference, isolated RSS]
+    E --> H[Phase 2: benchmark_phase2.py<br/>local E2E, no HTTP]
+    E --> I[Phase 3: api/api.py + benchmark_e2e.py<br/>HTTP, Grad-CAM, LLM]
+    I --> J[Grad-CAM zone text<br/>spatial-text bridge]
+    J --> K[Local LLM<br/>Turkish clinical paragraph]
+    F --> L[scripts/statistical_eval.py<br/>bootstrap CI, DeLong, ECE]
+    G & H & I --> M[results/*.csv]
+    M --> N[docs/ dashboard<br/>build.py + verify.py]
+```
+
+**Spatial-text bridge.** Instead of sending a ~60 KB Base64 heatmap, the edge device can return a short,
+deterministic anatomical zone string (about 2 KB per response). Example: `bilateral: sağ hemitoraks (radyolojik sağ),
+alt zon (bazal); sol hemitoraks (radyolojik sol), üst zon (apikal) (yüksek aktivasyon alanı: %7.8)`. A text-only LLM
+can use that string directly (`/predict?include_gradcam=true&gradcam_format=text`).
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `src/classes.py` | **Class-order contract** (14 CheXpert logits; CheXpert-5 subset). No dependencies. |
+| `src/dataset.py` | `CheXpertDataset` and the label policy (NaN→0, U-Ones/U-Zeros). |
+| `src/model.py` | `CheXpertDenseNet121` (torchvision DenseNet-121, 14-way linear head, logits out). |
+| `src/optimize.py` | Baseline ONNX export, unstructured and structured pruning, fine-tune, export. |
+| `src/cam_utils.py` | Grad-CAM core, frontal/lateral view detection, connected-component anatomical zone mapping. |
+| `src/clinical_prompt.py` | LLM prompt builder and output rules (shared by the API and the report validator). |
+| `src/thresholds.py`, `src/paths.py`, `src/reproducibility.py`, `src/thermal.py` | Threshold metadata, data-root resolution, seeding, Raspberry Pi thermal protocol. |
+| `train.py`, `evaluate.py`, `evaluate_all.py`, `predict.py`, `gradcam.py` | Training, evaluation, single-image CLI tools. |
+| `benchmark_onnx.py`, `benchmark_phase2.py`, `benchmark_e2e.py` | Phase 1, 2 and 3 latency benchmarks. |
+| `api/api.py`, `api/static/index.html` | FastAPI clinical inference service and web UI. |
+| `scripts/` | Statistical evaluation, ONNX parity, Grad-CAM agreement, LLM report validator. |
+| `results/` | Committed thesis results (CSV/JSON). Never overwrite them with throwaway runs: use a new `--tag`. |
+| `docs/` | Static results dashboard (GitHub Pages), built from `results/` by `docs/build.py`. |
+
+## Setup
+
+Python 3.12 is the tested version.
+
+```bash
+git clone https://github.com/Bitirme-tezi2026/edge-ai-medical-vision.git
+cd edge-ai-medical-vision
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+
+# CUDA machines (RTX 3080, DGX Spark): install the CUDA build of PyTorch first, for example
+#   pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
+pip install -r requirements.txt
+# GPU inference: replace onnxruntime with onnxruntime-gpu (same version).
+```
+
+Platform notes:
+
+- **Raspberry Pi 4 (aarch64, CPU only).** Use the CPU `onnxruntime` wheel. The API imports torch **only** when Grad-CAM
+  is requested, so pure-inference serving runs without loading it. Grad-CAM on structured models also needs `torch-pruning`.
+- **DGX Spark (ARM64 + CUDA).** Install the ARM64 CUDA builds of PyTorch and onnxruntime-gpu that match the system CUDA.
+  The local LLM is served by Ollama (`LLM_MODEL_NAME=qwen3.5:9b`).
+- Run every script from the repository root (they import `src.*` as a package).
+
+## Data and weights
+
+**Dataset.** CheXpert-v1.0-small (Stanford ML Group). It is distributed under the
+[Stanford University Dataset Research Use Agreement](https://stanfordmlgroup.github.io/competitions/chexpert/) and
+is **not** included here. Download it yourself and point the scripts at it:
+
+```bash
+export CHEXPERT_DATA_ROOT=/path/to/CheXpert-v1.0-small   # contains train.csv, valid.csv, train/, valid/
+# or pass --data-root /path/... to any CLI script (default fallback: ./data)
+```
+
+CSV paths have their `CheXpert-v1.0-small/` prefix stripped before they are joined to the data root.
+
+**Weights** are gitignored. They are produced by `train.py` and `src/optimize.py`, and the scripts expect this layout:
+
+```
+checkpoints/best_densenet121.pth          # baseline state_dict (keys prefixed "densenet.")
+weights/baseline_densenet121.onnx
+weights/structured_{20,40,60}.onnx        # channel-pruned (physically smaller)
+weights/structured_{20,40,60}_full.pth    # whole pickled pruned model (needs torch-pruning to load)
+weights/unstructured_{20,40,60}.onnx      # zeroed weights, dense storage
+weights/unstructured_{20,40,60}.pth       # state_dict
+```
+
+If the weights are published as a release asset, check the CheXpert Research Use Agreement first, because it governs
+derived models.
+
+## Runbook
+
+```bash
+# --- Training and compression (CUDA + AMP assumed; SEED env var, default 42) ---
+python train.py
+python -m src.optimize
+
+# --- Accuracy ---
+python evaluate.py --model-path weights/structured_60.onnx --output-json results/thresholds.json
+python evaluate_all.py                                   # all weights/*.onnx -> accuracy_summary.csv, per_class_auroc.csv
+python scripts/statistical_eval.py --output-dir results/stats        # bootstrap CI, DeLong, ECE (no retraining)
+python scripts/verify_onnx_parity.py --num-images 50                 # PyTorch vs ONNX max |Δlogit|, |Δprob|
+python scripts/eval_cam_agreement.py --pruned-ckpt weights/structured_60_full.pth \
+       --output results/cam_agreement_structured60.csv               # baseline vs pruned Grad-CAM IoU (202 frontal)
+
+# --- Phase 1: pure inference (each model in an isolated subprocess, peak RSS) ---
+python benchmark_onnx.py --device cpu --threads 4 --tag rpi4_v2
+
+# --- Phase 2: local end-to-end, no HTTP ---
+python benchmark_phase2.py --model weights/structured_60.onnx --device cpu --tag desktop_cpu_v2_structured60
+
+# --- Phase 3: HTTP serving ---
+ONNX_MODEL_PATH=weights/structured_60.onnx uvicorn api.api:app --host 0.0.0.0 --port 8000   # UI at /, Swagger at /docs
+python benchmark_e2e.py --url http://127.0.0.1:8000 --tag local_rtx3080_v2_gradcam_text_structured60 \
+       --gradcam --gradcam-format text
+python benchmark_e2e.py --url http://<pi-ip>:8000 --remote-thermal --tag rpi4_e2e_v2_remote_structured60
+LLM_MODEL_NAME=qwen3.5:9b LLM_TIMEOUT_S=150 uvicorn api.api:app --port 8000 &
+python benchmark_e2e.py --url http://127.0.0.1:8000 --report --timeout 180 --tag dgxspark_e2e_v2_llm_structured60
+python scripts/validate_llm_reports.py <saved /predict responses>.json --strict
+
+# --- Dashboard ---
+python docs/build.py && python docs/verify.py
+```
+
+Benchmark tags **must** start with `rpi4`, `desktop_cpu`, `local_rtx3080`, `rtx3080` or `dgxspark`, otherwise
+`docs/build.py` fails.
+
+### API configuration (environment variables)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ONNX_MODEL_PATH` | `weights/structured_60.onnx` | Served model. A missing file makes startup fail. |
+| `THRESHOLDS_PATH` | `results/thresholds.json` | Optimal-F1 thresholds. A warning is logged if they were calibrated for a different model. |
+| `PTH_CHECKPOINT_PATH` | `checkpoints/best_densenet121.pth` | Baseline checkpoint (Grad-CAM fallback). |
+| `GRADCAM_MODE` / `GRADCAM_CHECKPOINT_PATH` | `matched` / – | Grad-CAM uses the PyTorch twin of the served ONNX model (`structured_60` → `structured_60_full.pth`), falling back to baseline. |
+| `LLM_API_URL`, `LLM_MODEL_NAME`, `LLM_API_KEY` | Ollama, `llama3.1:8b`, – | OpenAI-compatible chat endpoint. |
+| `LLM_TIMEOUT_S`, `LLM_SEED` | `120`, `42` | LLM timeout and sampling seed (temperature 0.2). |
+| `ORT_INTRA_OP_THREADS` | `0` (ORT default) | ONNX Runtime intra-op threads, reported by `/health`. |
+| `MAX_UPLOAD_MB` | `15` | Upload size limit (HTTP 413 above it). |
+
+Endpoints:
+
+- `GET /health`: model, provider, ORT version, threads, threshold/model match, uncalibrated classes, Grad-CAM checkpoint.
+- `GET /thermal`: Raspberry Pi temperature and throttle status.
+- `POST /predict`: parameters `include_gradcam`, `gradcam_format=image|text`, `view=frontal|lateral` (inferred from the file
+  name when omitted), `generate_report` and `target_disease`. It returns `timing_ms` with preprocess, inference,
+  postprocess, gradcam, encode, llm and total_server.
+
+## Methodology notes (read before citing numbers)
+
+1. **No separate held-out test set.** The official 234-image `valid.csv` (200 patients) is used for checkpoint selection
+   (validation loss), threshold calibration and reporting. **Optimal F1 is therefore an in-sample "oracle" upper bound.**
+   AUROC is threshold-free and less affected, but checkpoint selection still used the same images.
+2. **Primary accuracy metric: CheXpert-5 mean AUROC** (Atelectasis, Cardiomegaly, Consolidation, Edema, Pleural Effusion).
+   The 13-class mean includes Lung Lesion and Pleural Other (1 positive each), so it is noisy. Fracture has 0 positives
+   and is undefined. Always report the **patient-level bootstrap 95% CI** and paired **DeLong** tests from
+   `scripts/statistical_eval.py`, and the per-class positive counts.
+3. **Uncalibrated thresholds.** For Lung Lesion, Pleural Other and Fracture the F1 sweep never rises above 0, so the
+   threshold stays at the 0.50 default. The API and `predict.py` mark these classes `"kalibre edilmedi"`.
+4. **Fine-tuning confound.** Pruned models received 2 extra fine-tuning epochs and the baseline did not. A same-epoch
+   baseline control is listed as future work.
+5. **Unstructured pruning is a control.** It zeroes weights but keeps dense storage, so the ONNX file size and latency are
+   unchanged. Only structured (channel) pruning shrinks the model and speeds it up.
+6. **Grad-CAM.** It is computed from the PyTorch twin of the served model on `densenet.features.norm5` (7×7 maps
+   upsampled). Zone mapping assumes PA/AP frontal geometry: lateral views return
+   `"lateral görüntü, zon eşlemesi uygulanmaz"`. Up to two connected high-activation regions are reported, and two
+   regions on opposite sides are labelled `bilateral`. The coverage percentage comes from an upsampled 7×7 map, so read
+   it as a coarse value.
+7. **Benchmarks.** Batch size 1 with warm-up runs.
+   - On the Raspberry Pi, every model waits until the CPU is below 60 °C, and the `vcgencmd get_throttled` status is
+     reported (`--remote-thermal` does this through `/thermal` when the client is remote).
+   - Phase 1 measures each model in a fresh subprocess. `process_ram_mb` is peak RSS and `model_ram_delta_mb` is peak
+     RSS minus pre-session RSS. GPU memory is not included.
+   - ORT version and thread count are recorded in the CSVs.
+   - Phase 3 rows recorded before the timing change counted Grad-CAM and LLM time as "network" and are not comparable
+     with v2 rows.
+8. **Determinism.** `train.py` and `src/optimize.py` seed Python, NumPy and PyTorch (`SEED`, default 42). The committed
+   checkpoints predate this, so they come from a single unseeded run.
+
+## Hardware and software environment
+
+| Tier | Device | Execution provider | Notes |
+|---|---|---|---|
+| Edge | Raspberry Pi 4 Model B, 2 GB RAM, Cortex-A72 ×4 @ 1.5 GHz | ONNX Runtime CPU | Headless over SSH; thermal-gated benchmarks |
+| Desktop CPU | AMD Zen 2 desktop CPU (x86-64) | ONNX Runtime CPU | Windows |
+| Desktop GPU | NVIDIA GeForce RTX 3080 (10 GB) | ONNX Runtime CUDA | Windows; training and pruning machine |
+| Server | NVIDIA DGX Spark (GB10, ARM64, unified memory) | ONNX Runtime CUDA | Also hosts the Ollama LLM |
+
+Software tested: Python 3.12, PyTorch 2.5.1 (CUDA 12.1), torchvision 0.20.1, onnxruntime-gpu 1.26.0,
+torch-pruning 1.6.1, FastAPI 0.142. Exact pins are in `requirements.txt`. Each benchmark CSV records its own
+`ort_version` and `intra_op_threads`.
+
+## License and citation
+
+Code: MIT (see `LICENSE`). The CheXpert data and any model trained on it are subject to the Stanford Research Use
+Agreement. If you use this work, cite it through `CITATION.cff`.
+
+This is research software for a thesis. It is **not** a medical device and must not be used for clinical decisions.

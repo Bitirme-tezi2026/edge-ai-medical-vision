@@ -8,15 +8,9 @@ import onnxruntime as ort
 import pandas as pd
 from PIL import Image
 
+from src.classes import CHEXPERT_14_CLASSES
+from src.paths import resolve_data_root
 from src.thermal import report_throttled, wait_for_cooldown
-
-
-def resolve_data_root(user_root: str) -> str:
-    if user_root and os.path.exists(user_root):
-        return user_root
-    if os.path.exists(r"E:\Kaggle-VeriSeti-Tez"):
-        return r"E:\Kaggle-VeriSeti-Tez"
-    return "data"
 
 
 def resolve_model_path(user_model: str) -> str:
@@ -44,25 +38,36 @@ def preprocess_image(img_path: str) -> np.ndarray:
     return np.expand_dims(arr, axis=0)
 
 
-def run_phase2_benchmark(model_path: str, data_root: str, tag: str, warmup_runs: int = 10):
+def run_phase2_benchmark(model_path: str, data_root: str, tag: str, warmup_runs: int = 10,
+                         device: str = "auto", threads: int = 0,
+                         thresholds_path: str = os.path.join("results", "thresholds.json")):
     resolved_model = resolve_model_path(model_path)
     resolved_root = resolve_data_root(data_root)
     valid_csv = os.path.join(resolved_root, "valid.csv")
     if not os.path.exists(valid_csv):
         raise FileNotFoundError(f"valid.csv bulunamadı: {valid_csv}")
 
-    thresholds_path = os.path.join("results", "thresholds.json")
     if os.path.exists(thresholds_path):
         with open(thresholds_path, "r", encoding="utf-8") as f:
             th_data = json.load(f)
         th_dict = th_data.get("thresholds", th_data)
-        thresholds = np.array([float(v) for v in th_dict.values()], dtype=np.float32)
+        # Sınıf adına göre (JSON anahtar sırasına bağımlı değil); eksik sınıf -> 0.5
+        thresholds = np.array([float(th_dict.get(c, 0.5)) for c in CHEXPERT_14_CLASSES], dtype=np.float32)
     else:
+        print(f"UYARI: Eşik dosyası bulunamadı ({thresholds_path}); tüm sınıflar 0.5 eşiğiyle çalışıyor.")
         thresholds = np.full((14,), 0.5, dtype=np.float32)
 
+    if hasattr(ort, "preload_dlls"):
+        ort.preload_dlls()
     available = ort.get_available_providers()
-    providers = ["CUDAExecutionProvider", "CPUExecutionProvider"] if "CUDAExecutionProvider" in available else ["CPUExecutionProvider"]
-    session = ort.InferenceSession(resolved_model, providers=providers)
+    use_cuda = device in ("auto", "cuda") and "CUDAExecutionProvider" in available
+    if device == "cuda" and not use_cuda:
+        print("UYARI: CUDAExecutionProvider kullanılamıyor; CPU ile devam ediliyor.")
+    providers = ["CUDAExecutionProvider", "CPUExecutionProvider"] if use_cuda else ["CPUExecutionProvider"]
+    sess_options = ort.SessionOptions()
+    if threads > 0:
+        sess_options.intra_op_num_threads = threads
+    session = ort.InferenceSession(resolved_model, sess_options=sess_options, providers=providers)
     active_provider = session.get_providers()[0]
     input_name = session.get_inputs()[0].name
 
@@ -134,6 +139,8 @@ def run_phase2_benchmark(model_path: str, data_root: str, tag: str, warmup_runs:
         "inference_p50_ms": inf_p50,
         "postprocess_mean_ms": post_mean,
         "throughput_fps": round(1000.0 / e2e_mean, 2) if e2e_mean > 0 else 0.0,
+        "ort_version": ort.__version__,
+        "intra_op_threads": threads if threads > 0 else "auto",
     }
 
     summary_csv = os.path.join("results", f"phase2_summary_{tag}.csv")
@@ -154,9 +161,12 @@ def run_phase2_benchmark(model_path: str, data_root: str, tag: str, warmup_runs:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Phase 2 Pure Single-Device E2E Benchmark (No HTTP)")
     parser.add_argument("--model", default="", help="Path to structured_60.onnx")
-    parser.add_argument("--data-root", default="", help="CheXpert dataset directory")
+    parser.add_argument("--data-root", default="", help="CheXpert dataset directory (default: $CHEXPERT_DATA_ROOT or ./data)")
     parser.add_argument("--tag", default="rtx3080", help="Hardware label for output CSVs")
     parser.add_argument("--warmup", type=int, default=10, help="Number of warm-up runs")
+    parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto", help="Execution provider")
+    parser.add_argument("--threads", type=int, default=0, help="ONNX Runtime intra_op_num_threads (0 = ORT default)")
+    parser.add_argument("--thresholds", default=os.path.join("results", "thresholds.json"), help="Optimal-F1 thresholds JSON")
     args = parser.parse_args()
 
     run_phase2_benchmark(
@@ -164,4 +174,7 @@ if __name__ == "__main__":
         data_root=args.data_root,
         tag=args.tag,
         warmup_runs=args.warmup,
+        device=args.device,
+        threads=args.threads,
+        thresholds_path=args.thresholds,
     )

@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "CheXpert-EdgeAI: Pruned DenseNet-121 for Chest X-ray Triage from Edge to Cloud"
+abstract: >-
+  Graduation thesis project. A 14-class CheXpert DenseNet-121 is compressed with structured and
+  unstructured pruning, exported to ONNX and benchmarked on Raspberry Pi 4, a desktop CPU, an RTX 3080
+  and an NVIDIA DGX Spark, together with a FastAPI service that provides Grad-CAM based spatial-text
+  explanations and local-LLM clinical summaries.
+type: software
+authors:
+  - alias: uygarHfz
+  - alias: ataergin59
+repository-code: "https://github.com/Bitirme-tezi2026/edge-ai-medical-vision"
+license: MIT
+keywords:
+  - chest x-ray
+  - CheXpert
+  - DenseNet-121
+  - model pruning
+  - ONNX Runtime
+  - edge AI
+  - Grad-CAM
+  - Raspberry Pi
+references:
+  - type: article
+    title: "CheXpert: A Large Chest Radiograph Dataset with Uncertainty Labels and Expert Comparison"
+    authors:
+      - family-names: Irvin
+        given-names: Jeremy
+      - name: "et al."
+    year: 2019
+    journal: "Proceedings of the AAAI Conference on Artificial Intelligence"

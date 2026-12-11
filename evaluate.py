@@ -10,14 +10,11 @@ from torchvision import transforms
 
 from src.dataset import CHEXPERT_14_CLASSES, CheXpertDataset
 from src.model import CheXpertDenseNet121
+from src.paths import resolve_data_root  # noqa: F401  (evaluate_all.py buradan import eder)
+from src.thresholds import UNCALIBRATED_LABEL
 
-
-def resolve_data_root(user_root: str) -> str:
-    if user_root and os.path.exists(user_root):
-        return user_root
-    if os.path.exists(r"E:\Kaggle-VeriSeti-Tez"):
-        return r"E:\Kaggle-VeriSeti-Tez"
-    return "data"
+# Bir sınıfın eşiği bu sayıdan az pozitif örnekle kalibre edilemez kabul edilir
+MIN_POSITIVES_FOR_CALIBRATION = 2
 
 
 def predict_onnx(onnx_path: str, val_loader: DataLoader) -> tuple[np.ndarray, np.ndarray]:
@@ -94,6 +91,8 @@ def evaluate(model_path: str, data_root: str, output_json: str):
     auc_list = []
     best_f1_list = []
     optimal_thresholds = {}
+    positive_counts = {}
+    uncalibrated = []
     thresholds_to_test = np.arange(0.10, 0.90, 0.02)
 
     for i, class_name in enumerate(CHEXPERT_14_CLASSES):
@@ -118,7 +117,13 @@ def evaluate(model_path: str, data_root: str, output_json: str):
 
         best_f1_list.append(best_f1)
         optimal_thresholds[class_name] = best_th
-        print(f"{class_name:<28} | {auc_str:<10} | {best_th:<12.2f} | {best_f1:<10.4f}")
+        n_pos = int(np.sum(y_true >= 0.5))
+        positive_counts[class_name] = n_pos
+        # F1 hiçbir eşikte 0'ı aşmadıysa eşik 0.50 varsayılanında kalır: kalibre edilmemiş say
+        if best_f1 <= 0.0 or n_pos < MIN_POSITIVES_FOR_CALIBRATION:
+            uncalibrated.append(class_name)
+        note = f"  [{UNCALIBRATED_LABEL}, pozitif={n_pos}]" if class_name in uncalibrated else ""
+        print(f"{class_name:<28} | {auc_str:<10} | {best_th:<12.2f} | {best_f1:<10.4f}{note}")
 
     mean_auc = float(np.mean(auc_list)) if auc_list else 0.0
     mean_f1 = float(np.mean(best_f1_list))
@@ -127,12 +132,19 @@ def evaluate(model_path: str, data_root: str, output_json: str):
     print(f"{'Ortalama (Mean)':<28} | {mean_auc:<10.4f} | {'-':<12} | {mean_f1:<10.4f}")
     print("=" * 80)
 
-    os.makedirs(os.path.dirname(output_json), exist_ok=True)
+    os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
     payload = {
         "model": os.path.basename(model_path),
         "mean_auroc": round(mean_auc, 4),
         "mean_opt_f1": round(mean_f1, 4),
         "thresholds": optimal_thresholds,
+        "positive_counts": positive_counts,
+        "uncalibrated_classes": uncalibrated,
+        "calibration_note": (
+            "Eşikler ve Optimal F1 aynı doğrulama kümesinde (valid.csv, in-sample) hesaplanmıştır; "
+            "Optimal F1 iyimser bir üst sınırdır (oracle F1). "
+            f"'{UNCALIBRATED_LABEL}' sınıflarında eşik 0.50 varsayılanıdır."
+        ),
     }
     with open(output_json, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)
@@ -143,7 +155,7 @@ def evaluate(model_path: str, data_root: str, output_json: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate CheXpert model and export optimal F1 thresholds")
     parser.add_argument("--model-path", default="weights/structured_60.onnx", help="Path to .onnx or .pth model")
-    parser.add_argument("--data-root", default="", help="CheXpert dataset directory")
+    parser.add_argument("--data-root", default="", help="CheXpert dataset directory (default: $CHEXPERT_DATA_ROOT or ./data)")
     parser.add_argument("--output-json", default="results/thresholds.json", help="Output JSON file path")
     args = parser.parse_args()
     evaluate(args.model_path, args.data_root, args.output_json)

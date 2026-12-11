@@ -5,23 +5,8 @@ import torch
 from torch.utils.data import Dataset
 from torchvision import transforms
 
-# 14 Patoloji ve Bulgu Sınıfı
-CHEXPERT_14_CLASSES = [
-    'No Finding',
-    'Enlarged Cardiomediastinum',
-    'Cardiomegaly',
-    'Lung Opacity',
-    'Lung Lesion',
-    'Edema',
-    'Consolidation',
-    'Pneumonia',
-    'Atelectasis',
-    'Pneumothorax',
-    'Pleural Effusion',
-    'Pleural Other',
-    'Fracture',
-    'Support Devices'
-]
+# 14 Patoloji ve Bulgu Sınıfı (sözleşme src/classes.py içinde; burada geriye uyumluluk için yeniden dışa aktarılır)
+from src.classes import CHEXPERT_14_CLASSES
 
 # Stanford yaklaşımına göre U-Ones uygulanacak kritik sınıflar
 U_ONES_CLASSES = ['Atelectasis', 'Edema']
@@ -31,7 +16,7 @@ class CheXpertDataset(Dataset):
     def __init__(self, csv_file, root_dir, classes=CHEXPERT_14_CLASSES, u_ones_classes=U_ONES_CLASSES, transform=None):
         """
         csv_file: train.csv veya valid.csv dosya yolu
-        root_dir: Görsellerin ana klasörü (E:/Kaggle-VeriSeti-Tez)
+        root_dir: Görsellerin ana klasörü (CHEXPERT_DATA_ROOT)
         classes: Hedef 14 sınıf listesi
         u_ones_classes: Belirsizleri (-1) 1 yapılacak sınıflar
         transform: Görüntü ön işleme ve artırma adımları
@@ -82,8 +67,10 @@ class CheXpertDataset(Dataset):
 
 # Test bloğu: Doğrudan src/dataset.py çalıştırıldığında test eder
 if __name__ == "__main__":
-    CSV_PATH = r"E:\Kaggle-VeriSeti-Tez\train.csv"
-    ROOT_DIR = r"E:\Kaggle-VeriSeti-Tez"
+    from src.paths import resolve_data_root
+
+    ROOT_DIR = resolve_data_root()
+    CSV_PATH = os.path.join(ROOT_DIR, "train.csv")
 
     # Hızlı test dönüşümü (224x224 boyutuna indirgeme)
     simple_transform = transforms.Compose([
