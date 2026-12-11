@@ -1,0 +1,7 @@
+Yöntem notları
+- Birincil metrik: CheXpert-5 ortalama AUROC (Atelectasis, Cardiomegaly, Consolidation, Edema, Pleural Effusion). 13 sınıf ortalaması pozitifi olmayan Fracture'ı dışlar ve pozitif sayısı 1 olan Lung Lesion / Pleural Other sınıflarını içerdiğinden gürültülüdür.
+- %95 GA: 1000 hasta düzeyinde (kümelenmiş) bootstrap; modeller aynı örneklemleri paylaşır (eşleştirilmiş fark GA'ları). Bootstrap p = 2*min(P(Δ<=0), P(Δ>=0)).
+- DeLong p-değerleri görüntü düzeyindedir (hasta kümelenmesini hesaba katmaz); pozitif < 2 ise hesaplanmaz.
+- ECE: 15 eşit genişlikte kutu, sınıf başına.
+- Oracle F1 (in-sample): eşikler aynı valid.csv üzerinde seçildiği için iyimser bir üst sınırdır. Model seçimi (train.py, doğrulama kaybı), eşik kalibrasyonu ve raporlama aynı 234 görüntüyü kullanır; ayrı bir hold-out test kümesi yoktur.
+- low_support=True: pozitif sayısı < 10; sınıf bazlı AUROC yorumlanırken dikkat. Pozitif sayısı < 5 olan sınıflarda sınıf bazlı GA raporlanmaz.
