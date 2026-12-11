@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>CheXpert-EdgeAI — Tez Bulguları Paneli</title>
 <meta name="description" content="CheXpert-EdgeAI: Uç bilişim tabanlı, açıklanabilir (XAI) ve çevrimdışı LLM destekli klinik karar destek sistemi — tez bulguları." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230284c7'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
 <script>
@@ -231,9 +232,9 @@
     </div>
     <div id="bridgeBody" class="mt-4 grid md:grid-cols-2 gap-5 text-sm"></div>
     <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">
-      ⚠️ <strong>Ölçüm notu:</strong> <code class="font-mono">api/api.py</code> içindeki <code class="font-mono">timing_ms.total_server_ms</code> zamanlayıcısı Grad-CAM çalışmadan <em>önce</em> durur.
-      Bu nedenle istemci tarafında ölçülen ek süre; Grad-CAM hesaplamasını (PyTorch ileri+geri geçiş), JPEG/Base64 kodlamasını ve aktarımı <em>birlikte</em> içerir.
-      Bu bileşenler ayrı ayrı ölçülmemiştir; metin köprüsü Grad-CAM hesaplamasını ortadan kaldırmaz, yalnızca görüntü yükünü kaldırır ve LLM'in uzamsal belirsizliğini azaltmayı amaçlar.
+      ℹ️ <strong>Ölçüm notu (Faz 3 v2):</strong> <code class="font-mono">timing_ms.total_server_ms</code> etkin olan tüm sunucu adımlarını kapsar (ön işleme, çıkarım, son işleme, Grad-CAM, JPEG/Base64 kodlama, LLM).
+      Grad-CAM (<code class="font-mono">gradcam_ms</code>) ve kodlama (<code class="font-mono">encode_ms</code>) ayrı ayrı ölçülür; istemci − sunucu farkı yalnızca ağ/HTTP süresidir.
+      Metin köprüsü Grad-CAM hesaplamasını ortadan kaldırmaz; görüntü kodlamasını ve büyük yanıt yükünü kaldırır, LLM'e ölçülmüş konumu metin olarak verir.
     </p>
   </div>
 </section>
@@ -259,6 +260,15 @@
       <p class="text-xs text-slate-500 dark:text-slate-400">p50 ve p95 · Kaynak: <span id="p1Src" class="font-mono"></span></p>
       <div class="chart-box mt-3 h-72"><canvas id="chLat" role="img" aria-label="Çıkarım gecikmesi grafiği"></canvas></div>
     </figure>
+  </div>
+
+  <div class="mt-5 grid lg:grid-cols-[3fr_2fr] gap-5">
+    <figure class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <figcaption class="font-semibold">İzole süreç tepe belleği (MB) — <span id="ramDevName"></span></figcaption>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Her model ayrı bir alt süreçte ölçülür · <span id="ramMethod"></span> · Kaynak: <span id="ramSrc" class="font-mono"></span></p>
+      <div class="chart-box mt-3 h-64"><canvas id="chRam" role="img" aria-label="Süreç belleği grafiği"></canvas></div>
+    </figure>
+    <div class="rounded-2xl border border-sky-300 dark:border-sky-700/60 bg-sky-50 dark:bg-sky-900/15 p-5 text-sm leading-relaxed" id="ramNote"></div>
   </div>
 
   <div class="mt-5 grid md:grid-cols-2 gap-4">
@@ -291,6 +301,8 @@
           <th class="sortable py-2 pr-3 text-right" data-k="p50_ms" aria-sort="none">p50 (ms)</th>
           <th class="sortable py-2 pr-3 text-right" data-k="p95_ms" aria-sort="none">p95 (ms)</th>
           <th class="sortable py-2 pr-3 text-right" data-k="fps" aria-sort="none">FPS</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="process_ram_mb" aria-sort="none">Tepe RAM (MB)</th>
+          <th class="sortable py-2 pr-3 text-right" data-k="model_ram_delta_mb" aria-sort="none">Δ RAM (MB)</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -305,6 +317,12 @@
       <div class="chart-box mt-3 h-64"><canvas id="chCal" role="img" aria-label="Eşik kalibrasyonu F1 karşılaştırma grafiği"></canvas></div>
     </figure>
     <div class="rounded-2xl border border-sky-300 dark:border-sky-700/60 bg-sky-50 dark:bg-sky-900/15 p-5 text-sm leading-relaxed" id="calNote"></div>
+  </div>
+
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
+    <h3 class="font-semibold">İstatistiksel anlamlılık: budamanın AUROC etkisi (temel modele göre eşleştirilmiş fark)</h3>
+    <table class="mt-3 w-full text-sm num" id="statsTable"></table>
+    <div class="mt-3 text-sm leading-relaxed" id="statsNote"></div>
   </div>
 
   <h3 class="mt-8 font-semibold text-lg">Sınıf düzeyinde etki: ortalama metriklerin gizledikleri</h3>
@@ -368,7 +386,15 @@
 <!-- ============ 5. FAZ 3 ============ -->
 <section id="faz3" class="py-10 border-t border-slate-200 dark:border-ink-800">
   <h2 class="text-2xl font-bold tracking-tight">Faz 3 · FastAPI Uçtan Uca, Grad-CAM Darboğaz Ayrıştırması ve Çevrimdışı LLM</h2>
-  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">İstemci uçtan uca süresi (Client E2E) iki parçaya ayrılır: sunucunun <code class="font-mono text-sm">timing_ms</code> ile bildirdiği hesaplama süresi ve geri kalan her şey (istemci E2E − sunucu süresi). Grad-CAM ve LLM, sunucu zamanlayıcısı durduktan <em>sonra</em> çalıştığı için bu ikinci parçada yer alır.</p>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Üç dağıtım donanımında (DGX Spark, RTX 3080, Raspberry Pi 4) aynı FastAPI servisi altı senaryoyla ölçülmüştür: standart, Grad-CAM metin köprüsü ve Grad-CAM Base64 görüntü; her biri temel model ve structured_60 için. İstemci uçtan uca süresi, sunucunun <code class="font-mono text-sm">timing_ms</code> ile bildirdiği adımlara (ön işleme + çıkarım + son işleme, Grad-CAM, kodlama, LLM) ve saf ağ süresine (istemci − sunucu) ayrıştırılır.</p>
+
+  <div class="mt-5 grid sm:grid-cols-2 xl:grid-cols-4 gap-4" id="p3Kpis"></div>
+
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
+    <h3 class="font-semibold">Donanımlar arası özet · temel model → structured_60 (p50, ms)</h3>
+    <table class="mt-3 w-full text-sm num" id="p3Summary"></table>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400" id="p3SummaryNote"></p>
+  </div>
 
   <div class="mt-5 flex flex-wrap items-center gap-3 no-print">
     <span class="text-sm text-slate-500 dark:text-slate-400">Sunucu donanımı:</span>
@@ -378,7 +404,7 @@
   <div class="mt-5 grid lg:grid-cols-[3fr_2fr] gap-5">
     <figure class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 flex flex-col">
       <figcaption class="font-semibold">İstemci E2E gecikme ayrıştırması (ortalama, ms) — <span id="p3DevName"></span></figcaption>
-      <p class="text-xs text-slate-500 dark:text-slate-400">Kaynak: results/e2e_summary_*.csv · 234 istek / senaryo</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Kaynak: results/e2e_summary_*_v2_*.csv · <span id="p3N"></span> · Raspberry Pi 4'te Grad-CAM süresi baskın olduğundan eksen geniştir</p>
       <div class="chart-box mt-3 flex-1 min-h-[20rem]"><canvas id="chP3" role="img" aria-label="Faz 3 gecikme ayrıştırması grafiği"></canvas></div>
     </figure>
     <div class="space-y-4">
@@ -390,14 +416,23 @@
   <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
     <h3 class="font-semibold">Tüm Faz 3 senaryoları</h3>
     <table class="mt-3 w-full text-sm num" id="p3Table"></table>
-    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">“İstemci − sunucu” = istemci E2E − sunucu toplamı; Grad-CAM açıkken Grad-CAM hesaplaması + JPEG/Base64 kodlama + aktarımı, LLM açıkken LLM üretim süresini de içerir. Masaüstü CPU için Faz 3 ölçümü yapılmamıştır; LLM senaryosu yalnızca DGX Spark'ta (30 istek) ölçülmüştür.</p>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">“Ağ” = istemci E2E − sunucu toplamı (saf ağ/HTTP süresi). Sunucu toplamı Grad-CAM, kodlama ve LLM adımlarını içerir. “Grad-CAM ağırlığı”, ısı haritasının hesaplandığı PyTorch modelidir (eşleşmiş: <span class="font-mono">structured_60_full.pth</span>). Masaüstü CPU için Faz 3 ölçümü yapılmamıştır; LLM senaryosu yalnızca DGX Spark'ta (30 istek) ölçülmüştür.</p>
+  </div>
+
+  <div class="mt-5 grid lg:grid-cols-[2fr_3fr] gap-5">
+    <div class="rounded-2xl border border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-900/15 p-5 text-sm leading-relaxed" id="thermalNote"></div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
+      <h3 class="font-semibold">Raspberry Pi 4 termal kayıtları</h3>
+      <table class="mt-3 w-full text-sm num" id="thermalTable"></table>
+      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Kaynak: results/rpi4_thermal_log.txt (<span class="font-mono">vcgencmd measure_temp</span> ve <span class="font-mono">get_throttled</span>)</p>
+    </div>
   </div>
 </section>
 
 <!-- ============ 6. VAKALAR ============ -->
 <section id="vakalar" class="py-10 border-t border-slate-200 dark:border-ink-800">
   <h2 class="text-2xl font-bold tracking-tight">Etkileşimli Klinik Vaka İnceleyici</h2>
-  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">CheXpert doğrulama kümesinden üç vaka, DGX Spark üzerinde <code class="font-mono text-sm">structured_60.onnx</code> + Grad-CAM + <code class="font-mono text-sm">qwen3.5:9b</code> ile işlenmiştir. Veriler <code class="font-mono text-sm">results/dgxspark_sample_clinical_reports.json</code> dosyasından birebir alınmıştır.</p>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">CheXpert doğrulama kümesinden üç vaka, DGX Spark üzerinde <code class="font-mono text-sm">structured_60.onnx</code> + Grad-CAM + <code class="font-mono text-sm">qwen3.5:9b</code> ile işlenmiştir. Veriler <code class="font-mono text-sm">results/dgxspark_sample_clinical_reports.json</code> dosyasından birebir alınmıştır. Bu örnekler istemin önceki, üç bölümlü (Bulgular · Grad-CAM korelasyonu · Klinik yorum) sürümüyle üretilmiştir; güncel API tek paragraflık değerlendirme üretir.</p>
 
   <div id="caseTabs" class="mt-5 flex flex-wrap gap-2 no-print" role="tablist" aria-label="Vaka seçici"></div>
 
@@ -464,15 +499,18 @@
   <div class="font-semibold text-slate-700 dark:text-slate-300">Sınırlılıklar ve yöntem notları</div>
   <ul class="mt-2 list-disc pl-5 space-y-1">
     <li>Tüm gecikmeler batch = 1 ile, ısınma turlarından sonra ölçülmüştür. Raspberry Pi 4'te her modelden önce CPU sıcaklığının 60 °C altına inmesi beklenmiştir.</li>
-    <li>Faz 3 sunucu süresi (<code class="font-mono">total_server_ms</code>) Grad-CAM ve LLM adımlarını kapsamaz; bu adımların maliyeti “istemci − sunucu” farkına yansır ve ağ aktarımından ayrı ölçülmemiştir.</li>
-    <li>LLM gecikme benchmark'ı <code class="font-mono">max_tokens = 300</code>, örnek klinik raporlar <code class="font-mono">max_tokens = 2500</code> ile üretilmiştir.</li>
+    <li>Faz 3 v2 sunucu süresi (<code class="font-mono">total_server_ms</code>) Grad-CAM, kodlama ve LLM adımlarını kapsar; “istemci − sunucu” farkı saf ağ süresidir. Bu sayfa yalnızca v2 ölçümlerini kullanır (v1 dosyaları Grad-CAM/LLM süresini ağ süresine saydığı için karşılaştırılamaz).</li>
+    <li>Bellek: izole alt süreç tepe belleği; Linux'ta <code class="font-mono">/proc/self/status VmHWM</code>, Windows'ta <code class="font-mono">peak_wset</code>. CUDA cihazlarında host RAM, CUDA bağlamı ve cuDNN kütüphanelerinin ayak izinden oluşur; GPU belleği dahil değildir.</li>
+    <li>LLM (<code class="font-mono">qwen3.5:9b</code>, <code class="font-mono">temperature = 0.2</code>, <code class="font-mono">seed = 42</code>) yalnızca DGX Spark'ta, 30 istekle ölçülmüştür. Vaka inceleyicideki üç örnek rapor istemin önceki (üç bölümlü) sürümüyle üretilmiştir.</li>
     <li>Doğrulama kümesi ağırlık seçimi, öğrenme oranı planlaması ve eşik seçimi için de kullanılmıştır; ayrı bir test kümesi yoktur. Optimal F1 değerleri bu nedenle iyimserdir.</li>
     <li>Ortalama AUROC, az pozitif örnekli sınıflara (Akciğer Lezyonu, Diğer Plevral Bulgular) çok duyarlıdır; modeller arasındaki küçük farklar kesin üstünlük olarak yorumlanmamalıdır.</li>
     <li>Uzamsal-metin köprüsünün LLM halüsinasyonunu azaltma etkisi tasarım hedefidir; nicel olarak ölçülmemiştir.</li>
     <li>LLM raporları karar destek amaçlıdır; nihai tanı yetkisi hekimdedir.</li>
     <li>Veri kaynağı: <code class="font-mono">results/*.csv</code>, <code class="font-mono">results/thresholds.json</code>, <code class="font-mono">results/dgxspark_sample_clinical_reports.json</code>.</li>
   </ul>
-  <p class="mt-4">CheXpert-EdgeAI · Bitirme Tezi · 2026</p>
+  <p class="mt-4">CheXpert-EdgeAI · Bitirme Tezi · 2026 ·
+    <a class="underline hover:text-sky-600" href="https://bitirme-tezi2026.github.io/edge-ai-medical-vision/">Canlı panel</a> ·
+    <a class="underline hover:text-sky-600" href="https://github.com/Bitirme-tezi2026/edge-ai-medical-vision">Kaynak kod</a></p>
 </footer>
 </main>
 
@@ -507,7 +545,13 @@ const fmt = (x, d = 2) => (x === null || x === undefined || Number.isNaN(x)) ? '
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const acc = m => DATA.accuracy.find(r => r.model === m);
 const off = (d, m) => DATA.offline[d].find(r => r.model === m);
-const p3 = (dev, model, gc, llm) => DATA.phase3.find(r => r.device === dev && r.model === model && r.include_gradcam === gc && r.generate_report === llm);
+const p3 = (dev, model, scen) => DATA.phase3.find(r => r.device === dev && r.model === model && r.scenario === scen);
+const P3_DEVICES = ['dgxspark', 'rtx3080', 'rpi4'];
+const SCEN_LABEL = { plain: 'Standart', gradcam_text: 'Grad-CAM · metin', gradcam_image: 'Grad-CAM · görüntü', llm: 'LLM raporu' };
+const SCEN_ORDER = ['plain', 'gradcam_text', 'gradcam_image', 'llm'];
+const s60pc = c => DATA.stats.per_class.find(r => r.class === c);
+// API ile aynı kural: optimal eşik taramasında F1 > 0 bulunamayan (0,5 varsayılan) veya < 2 pozitif örnekli sınıflar
+const UNCALIBRATED = DATA.classes.filter(c => DATA.thresholds.thresholds[c] === 0.5 || (s60pc(c) && s60pc(c).positives < 2));
 const charts = {};
 
 function chartDefaults() {
@@ -542,10 +586,12 @@ function renderKPIs() {
   const base = acc('baseline_densenet121.onnx'), s60 = acc('structured_60.onnx');
   const red = (1 - s60.size_mb / base.size_mb) * 100;
   const dgx = off('dgxspark', 'structured_60.onnx');
+  const rb = off('rpi4', 'baseline_densenet121.onnx'), rs = off('rpi4', 'structured_60.onnx');
+  const st = DATA.stats.summary.find(r => r.model === 'structured_60.onnx');
   const cards = [
-    { big: '%' + fmt(red, 1), title: 'Model boyutunda azalma', sub: `${fmt(base.size_mb)} MB → ${fmt(s60.size_mb)} MB · <span class="font-mono">structured_60.onnx</span>`, foot: `AUROC ${fmt(base.mean_auroc, 4)} → ${fmt(s60.mean_auroc, 4)}` },
+    { big: '%' + fmt(red, 1), title: 'Model boyutunda azalma', sub: `${fmt(base.size_mb)} MB → ${fmt(s60.size_mb)} MB · <span class="font-mono">structured_60.onnx</span>`, foot: `AUROC ${fmt(base.mean_auroc, 4)} → ${fmt(s60.mean_auroc, 4)} · CheXpert-5 Δ ${st.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(st.chexpert5_delta_vs_baseline, 4)} (p = ${fmt(st.chexpert5_boot_p, 2)})` },
+    { big: fmt(rb.p50_ms / rs.p50_ms, 2) + '×', title: 'Uç cihazda hızlanma · Raspberry Pi 4', sub: `p50 ${fmt(rb.p50_ms)} → ${fmt(rs.p50_ms)} ms · ${fmt(rs.fps, 1)} FPS`, foot: `Tepe RAM ${fmt(rb.process_ram_mb, 1)} → ${fmt(rs.process_ram_mb, 1)} MB (2 GB cihaz)` },
     { big: fmt(dgx.p50_ms) + ' ms', title: 'Saf çıkarım (p50) · DGX Spark GB10', sub: `${fmt(dgx.fps, 1)} FPS · CUDA Execution Provider`, foot: 'structured_60 · batch = 1' },
-    { big: '4', title: 'Test edilen donanım platformu', sub: 'Raspberry Pi 4 · Masaüstü CPU · RTX 3080 · DGX Spark GB10', foot: '3 fazlı gecikme protokolü' },
     { big: '%100', title: 'Kurum içi (on-premise) raporlama', sub: 'Çevrimdışı <span class="font-mono">qwen3.5:9b</span> · bulut API yok', foot: 'Hasta verisi kurum dışına çıkmaz (KVKK açısından veri yerelliği)' }
   ];
   document.getElementById('kpis').innerHTML = cards.map(c => `
@@ -560,8 +606,8 @@ function renderKPIs() {
 /* ======================= 2. MİMARİ ======================= */
 function renderStep() {
   const th = DATA.thresholds.thresholds;
-  const thList = Object.entries(th).map(([k, v]) => `<span class="inline-block px-2 py-0.5 m-0.5 rounded bg-slate-100 dark:bg-ink-800 text-xs">${esc(cn(k))}: <span class="font-mono">${fmt(v)}</span>${v === 0.5 ? ' *' : ''}</span>`).join('');
-  const fallback = Object.entries(th).filter(([, v]) => v === 0.5).map(([k]) => esc(TR_CLASS[k]));
+  const thList = Object.entries(th).map(([k, v]) => `<span class="inline-block px-2 py-0.5 m-0.5 rounded bg-slate-100 dark:bg-ink-800 text-xs">${esc(cn(k))}: <span class="font-mono">${fmt(v)}</span>${UNCALIBRATED.includes(k) ? ' *' : ''}</span>`).join('');
+  const uncal = UNCALIBRATED.map(c => `<strong>${esc(TR_CLASS[c])}</strong> (${s60pc(c) ? s60pc(c).positives : '?'} pozitif)`);
   const details = [
     `<div class="font-semibold">Adım 1 · Uç ONNX çıkarımı ve kalibre eşikler</div>
      <ul class="mt-2 list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-300">
@@ -570,18 +616,21 @@ function renderStep() {
        <li>Her sınıf için eşik, doğrulama kümesinde 0.10–0.88 aralığında 0.02 adımla taranarak F1'i en büyükleyen değer olarak seçilmiştir (<code class="font-mono">results/thresholds.json</code>, model: ${esc(DATA.thresholds.model)}, ort. Optimal F1 = ${fmt(DATA.thresholds.mean_opt_f1, 4)}).</li>
        <li>Eşikler, ölçümlerin raporlandığı doğrulama kümesinde seçilmiştir (bkz. Yöntem bölümündeki sınırlılık notu).</li>
      </ul><div class="mt-3">${thList}</div>
-     <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">* 0,50, taramada F1 &gt; 0 sağlayan hiçbir eşik bulunamadığında kullanılan varsayılan değerdir (<span class="font-mono">evaluate.py</span>). ${fallback.join(', ')} sınıflarında bu değerin görülmesi, bu sınıflarda Optimal F1'in büyük olasılıkla 0 olduğunu ve 14 sınıflık ortalamayı aşağı çektiğini gösterir.</p>`,
+     <div class="mt-3 rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-3 text-xs leading-relaxed">
+       <strong>* Kalibre edilmemiş ${UNCALIBRATED.length} sınıf:</strong> ${uncal.join(', ')}. Doğrulama kümesinde bu sınıfların pozitif örneği 2'den azdır; eşik taramasında F1 &gt; 0 sağlayan bir eşik bulunamadığı için varsayılan 0,50 kullanılır (<span class="font-mono">evaluate.py</span>).
+       API ve <span class="font-mono">predict.py</span> bu sınıfların tahminlerini <span class="font-mono">"kalibre edilmedi"</span> olarak işaretler (<span class="font-mono">calibrated: false</span>); bu sınıflar için olasılık yalnızca bilgi amaçlıdır. Kırık sınıfında pozitif örnek olmadığından AUROC de hesaplanamaz.
+     </div>`,
     `<div class="font-semibold">Adım 2 · Grad-CAM uzamsal-metin köprüsü</div>
      <ul class="mt-2 list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-300">
-       <li>Budanmamış PyTorch temel modelinde <code class="font-mono">densenet.features.norm5</code> katmanına <code class="font-mono">register_forward_hook</code> ile aktivasyon ve gradyan kancası takılır.</li>
+       <li>Isı haritası, sunulan ONNX modelinin <strong>eşleşmiş PyTorch ikizinde</strong> hesaplanır (<code class="font-mono">structured_60.onnx</code> → <code class="font-mono">structured_60_full.pth</code>; dosya yoksa temel modele düşülür ve <code class="font-mono">gradcam_fallback_reason</code> bildirilir). <code class="font-mono">densenet.features.norm5</code> katmanına aktivasyon ve gradyan kancası takılır.</li>
        <li>Isı haritası [0, 1] aralığına normalize edilir; <strong>≥ 0.6</strong> olan pikseller “yüksek aktivasyon alanı” kabul edilir.</li>
-       <li>Bu alanın ağırlık merkezi radyolojik konvansiyona göre (görüntünün sağı = hastanın solu) hemitoraks (sağ / sol / merkezi mediastinal) ve zon (üst-apikal / orta-hiler / alt-bazal) etiketine çevrilir; alanın yüzdesi de eklenir.</li>
+       <li>Bağlantılı bileşen analiziyle en büyük en fazla 2 bölge seçilir; her bölge radyolojik konvansiyona göre (görüntünün sağı = hastanın solu) hemitoraks ve zon (üst-apikal / orta-hiler / alt-bazal) etiketine çevrilir. İki bölge karşı taraflardaysa “bilateral” yazılır. Yan (lateral) grafilerde zon eşlemesi uygulanmaz.</li>
        <li>Örnek çıktı: <span class="font-mono text-xs">“${esc(DATA.cases[2].result.gradcam_region)}”</span></li>
      </ul>`,
     `<div class="font-semibold">Adım 3 · Kurum içi qwen3.5:9b ile birleşik istem (joint prompt)</div>
      <ul class="mt-2 list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-300">
-       <li>Eşik üstü bulgular, en yüksek olasılıklı ilk 3 sınıf ve Grad-CAM zon metni tek bir istemde birleştirilerek OpenAI uyumlu yerel uç noktaya (Ollama) gönderilir.</li>
-       <li>Rapor üç bölümden oluşur: <em>Bulgular</em> · <em>Grad-CAM Anatomik Korelasyon</em> · <em>Klinik Yorum ve Öneri</em>.</li>
+       <li>İstem <code class="font-mono">src/clinical_prompt.py</code> ile kurulur: eşiği aşan <em>tüm</em> bulgular; hiçbiri aşmıyorsa en yüksek olasılıklı 3 sınıf “eşik altı” olarak verilir. Grad-CAM zon metni ve kalibre edilmemiş sınıf notu aynı istemde yer alır; istek OpenAI uyumlu yerel uç noktaya (Ollama) gönderilir.</li>
+       <li>Çıktı: 3–4 cümlelik tek paragraf Türkçe klinik değerlendirme; sabit bir hekim doğrulaması cümlesiyle biter (<code class="font-mono">scripts/validate_llm_reports.py</code> ile kural denetimi).</li>
        <li>LLM bölgeyi “görmez”, ölçülmüş konumu metin olarak alır. Amaç, modelin anatomik konum uydurması (uzamsal halüsinasyon) riskini azaltmaktır; bu etki henüz nicel olarak ölçülmemiştir.</li>
        <li>LLM ulaşılamazsa API çökmez, <code class="font-mono">status: "unavailable"</code> döner. Model DGX Spark üzerinde çalışır; veri kurum dışına çıkmaz.</li>
      </ul>`
@@ -589,78 +638,53 @@ function renderStep() {
   document.getElementById('stepDetail').innerHTML = details[state.step];
 }
 function renderBridge() {
-  const std = p3('dgxspark', 'structured_60.onnx', false, false), gc = p3('dgxspark', 'structured_60.onnx', true, false);
-  const dClient = gc.client_e2e_mean_ms - std.client_e2e_mean_ms;
-  const dNet = gc.network_mean_ms - std.network_mean_ms;
-  const dSrv = gc.server_total_mean_ms - std.server_total_mean_ms;
   const b64 = state.bridge === 'b64';
+  const M = 'structured_60.onnx';
+  const pairs = P3_DEVICES.map(d => ({ d, img: p3(d, M, 'gradcam_image'), txt: p3(d, M, 'gradcam_text') }));
+  const kb = x => fmt(x / 1000, 1);
+  const allImg = pairs.map(p => p.img.response_bytes_mean), allTxt = pairs.map(p => p.txt.response_bytes_mean);
+  const saving = (1 - allTxt.reduce((a, b) => a + b, 0) / allImg.reduce((a, b) => a + b, 0)) * 100;
+  const ratio = allImg.reduce((a, b) => a + b, 0) / allTxt.reduce((a, b) => a + b, 0);
   const left = b64 ? `
     <div class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-900/10 p-4">
-      <div class="font-semibold">🖼️ Base64 JPEG ısı haritası yanıtı</div>
+      <div class="font-semibold">🖼️ Base64 JPEG ısı haritası yanıtı (<span class="font-mono text-xs">gradcam_format=image</span>)</div>
       <ul class="mt-2 list-disc pl-5 space-y-1">
-        <li>Sunucu ısı haritasını röntgenle bindirip JPEG olarak sıkıştırır (<span class="font-mono text-xs">cv2.imencode('.jpg')</span>), Base64 ile kodlar ve JSON yanıtına gömer; istemci bunu çözüp çizer.</li>
-        <li>Ölçüm (DGX Spark, structured_60): istemci E2E <strong class="num">${fmt(std.client_e2e_mean_ms)} → ${fmt(gc.client_e2e_mean_ms)} ms</strong> (<strong class="num">+${fmt(dClient)} ms</strong>, ~${fmt(gc.client_e2e_mean_ms / std.client_e2e_mean_ms, 1)}×).</li>
-        <li>Bu fark Grad-CAM hesaplaması + JPEG/Base64 kodlama + aktarımın toplamıdır.</li>
-        <li>Görüntü bir LLM'e doğrudan verilemez. Metin LLM'i konumu tahmin etmek zorunda kalırsa anatomik halüsinasyon riski doğar.</li>
+        <li>Sunucu ısı haritasını röntgenle bindirip JPEG olarak sıkıştırır, Base64 ile kodlar ve JSON yanıtına gömer; istemci bunu çözüp çizer.</li>
+        <li>Ölçülen ortalama yanıt boyutu: <strong class="num">${pairs.map(p => kb(p.img.response_bytes_mean)).join(' / ')} KB</strong> (${pairs.map(p => DEV_LABEL[p.d]).join(' / ')}).</li>
+        <li>Kodlama süresi (<span class="font-mono text-xs">encode_ms</span>): <strong class="num">${pairs.map(p => fmt(p.img.encode_mean_ms)).join(' / ')} ms</strong>.</li>
+        <li>Görüntü metin tabanlı bir LLM'e doğrudan verilemez; LLM konumu tahmin etmek zorunda kalırsa anatomik halüsinasyon riski doğar.</li>
       </ul>
     </div>` : `
     <div class="rounded-xl border border-emerald-300 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-900/10 p-4">
-      <div class="font-semibold">📝 Uzamsal-metin köprüsü</div>
+      <div class="font-semibold">📝 Uzamsal-metin köprüsü (<span class="font-mono text-xs">gradcam_format=text</span>)</div>
       <ul class="mt-2 list-disc pl-5 space-y-1">
-        <li>Isı haritası sunucuda kalır; yalnızca ~100 baytlık zon metni döner: <span class="font-mono text-xs">“${esc(DATA.cases[0].result.gradcam_region)}”</span></li>
-        <li>JPEG kodlama, Base64 şişmesi (~%33) ve görüntü aktarımı yükü ortadan kalkar.</li>
+        <li>Isı haritası sunucuda kalır; yanıtta yalnızca zon metni döner (<span class="font-mono text-xs">gradcam_image: null</span>), örnek: <span class="font-mono text-xs">“${esc(DATA.cases[0].result.gradcam_region)}”</span></li>
+        <li>Ölçülen ortalama yanıt boyutu: <strong class="num">${pairs.map(p => kb(p.txt.response_bytes_mean)).join(' / ')} KB</strong>; kodlama süresi <strong class="num">0 ms</strong>.</li>
+        <li>Ağ yükünde <strong class="num">%${fmt(saving, 1)}</strong> tasarruf (~${fmt(ratio, 1)}× daha küçük yanıt).</li>
         <li>LLM konumu tahmin etmez, ölçülmüş konumu metin olarak alır. Amaç uzamsal halüsinasyon riskini azaltmaktır (nicel olarak ölçülmedi).</li>
-        <li>Grad-CAM hesaplaması yine yapılır; bu nedenle +${fmt(dClient)} ms'nin tamamı değil, yalnızca kodlama + aktarım payı kazanılır (ayrı ölçülmedi).</li>
       </ul>
     </div>`;
-  const zoneBytes = DATA.cases.map(c => new TextEncoder().encode(c.result.gradcam_region).length);
-  const devRows = ['dgxspark', 'rtx3080', 'rpi4'].map(d => {
-    const a = p3(d, 'structured_60.onnx', false, false), g = p3(d, 'structured_60.onnx', true, false);
-    return `<tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[d])}"></span>${DEV_LABEL[d]}</td><td class="text-right">${fmt(a.client_e2e_mean_ms)}</td><td class="text-right">${fmt(g.client_e2e_mean_ms)}</td><td class="text-right font-semibold">+${fmt(g.client_e2e_mean_ms - a.client_e2e_mean_ms)}</td></tr>`;
-  }).join('');
-  const devSrc = ['dgxspark', 'rtx3080', 'rpi4'].flatMap(d => [p3(d, 'structured_60.onnx', false, false).source, p3(d, 'structured_60.onnx', true, false).source]).map(f => 'results/' + f).join(', ');
-  const item = (n, title, before, after) => `
-        <li class="rounded-lg border border-slate-200 dark:border-ink-800 p-3">
-          <div class="text-xs font-semibold text-sky-600 dark:text-sky-400">${n}. ${title}</div>
-          <div class="mt-1.5 grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
-            <div class="text-slate-600 dark:text-slate-400">${before}</div><div class="text-slate-400" aria-hidden="true">→</div><div class="font-medium">${after}</div>
-          </div>
-        </li>`;
-  const right = b64 ? `
-    <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4">
-      <div class="font-semibold">Ölçülen Değerler — Base64 JPEG Modu (DGX Spark · structured_60)</div>
-      <p class="text-xs text-slate-500 dark:text-slate-400">Ortalama, ${gc.num_requests} istek · Kaynak: results/${std.source}, results/${gc.source}</p>
+  const rowsHtml = pairs.map(p => `<tr class="border-t border-slate-100 dark:border-ink-800">
+      <td class="py-1 pr-2 whitespace-nowrap"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[p.d])}"></span>${DEV_LABEL[p.d]}</td>
+      <td class="text-right pr-2">${kb(p.img.response_bytes_mean)}</td><td class="text-right pr-2">${kb(p.txt.response_bytes_mean)}</td>
+      <td class="text-right pr-2">${fmt(p.img.encode_mean_ms)} / ${fmt(p.txt.encode_mean_ms)}</td>
+      <td class="text-right pr-2">${fmt(p.img.server_total_p50_ms)}</td><td class="text-right font-semibold">${fmt(p.txt.server_total_p50_ms)}</td></tr>`).join('');
+  const right = `
+    <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4 overflow-x-auto">
+      <div class="font-semibold">Ölçülen değerler · structured_60, eşleşmiş Grad-CAM (${pairs[0].img.num_requests} istek / senaryo)</div>
       <table class="mt-2 w-full text-sm num">
-        <thead class="text-left text-slate-500 dark:text-slate-400"><tr><th class="py-1">Metrik</th><th class="text-right">Standart</th><th class="text-right">Grad-CAM</th><th class="text-right">Fark</th></tr></thead>
-        <tbody>
-          <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1">İstemci E2E (ms)</td><td class="text-right">${fmt(std.client_e2e_mean_ms)}</td><td class="text-right">${fmt(gc.client_e2e_mean_ms)}</td><td class="text-right font-semibold">+${fmt(dClient)}</td></tr>
-          <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1">İstemci − sunucu (ms)</td><td class="text-right">${fmt(std.network_mean_ms)}</td><td class="text-right">${fmt(gc.network_mean_ms)}</td><td class="text-right">+${fmt(dNet)}</td></tr>
-          <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1">Sunucu <span class="font-mono text-xs">total_server_ms</span></td><td class="text-right">${fmt(std.server_total_mean_ms)}</td><td class="text-right">${fmt(gc.server_total_mean_ms)}</td><td class="text-right">+${fmt(dSrv)}</td></tr>
-        </tbody>
+        <thead class="text-left text-slate-500 dark:text-slate-400"><tr><th class="py-1 pr-2">Donanım</th><th class="text-right pr-2">Görüntü (KB)</th><th class="text-right pr-2">Metin (KB)</th><th class="text-right pr-2">Kodlama ms (görüntü / metin)</th><th class="text-right pr-2">Sunucu p50 görüntü</th><th class="text-right">Sunucu p50 metin</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
       </table>
-      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Sunucu tarafındaki +${fmt(dSrv)} ms, Grad-CAM'i içermez (zamanlayıcı Grad-CAM'den önce durur); ölçüm gürültüsü düzeyindedir.</p>
-    </div>` : `
-    <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4">
-      <div class="font-semibold">Mimari ve Veri Yükü Kazanımı</div>
-      <p class="text-xs text-slate-500 dark:text-slate-400">Üç Faz 3 donanımında (DGX Spark, RTX 3080, Raspberry Pi 4) aynı API kodu çalışır; aşağıdaki farklar donanımdan bağımsızdır.</p>
-      <ol class="mt-3 space-y-2">
-        ${item(1, 'Ağ Yanıt Yükü (Payload)', 'Base64 kodlu JPEG ısı haritası görüntüsü (onlarca KB)', `~100 bayt yapılandırılmış JSON zon metni <span class="text-xs text-slate-500 dark:text-slate-400 num">(3 örnek vakada ${Math.min(...zoneBytes)}–${Math.max(...zoneBytes)} bayt, UTF-8)</span>`)}
-        ${item(2, 'Kaldırılan İşlemler', 'Isı haritası bindirme, JPEG sıkıştırma, Base64 kodlama (sunucu) ve çözme (istemci)', 'Tamamen devre dışı; yalnızca Grad-CAM matris hesabı kalır <span class="text-xs text-slate-500 dark:text-slate-400">(izole süresi ayrı bir CSV olarak ölçülmedi)</span>')}
-        ${item(3, 'LLM Uzamsal Bağlamı', 'Görsel olmadan konum tahmini (halüsinasyon riski)', 'Eşik (≥ 0,6) üzeri deterministik anatomik bölge etiketi')}
-      </ol>
-      <div class="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">Bağlam: Grad-CAM modunun ölçülen toplam ek yükü (structured_60, istemci E2E, ms)</div>
-      <table class="mt-1 w-full text-sm num">
-        <thead class="text-left text-slate-500 dark:text-slate-400"><tr><th class="py-1">Donanım</th><th class="text-right">Standart</th><th class="text-right">Grad-CAM</th><th class="text-right">Fark</th></tr></thead>
-        <tbody>${devRows}</tbody>
-      </table>
-      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Fark; Grad-CAM hesabı + JPEG/Base64 kodlama + aktarımın toplamıdır ve metin köprüsünün kazancı için yalnızca bir <em>üst sınırdır</em>. Grad-CAM hesabı köprüde de yapıldığından kazanç bu farkın bir kısmıdır; bileşenlerin payı ayrıca ölçülmemiştir. Kaynak: ${devSrc}</p>
+      <p class="mt-2 text-sm"><strong>Metin köprüsü ağ yükünü %${fmt(saving, 1)} azaltır</strong> (~${fmt(ratio, 1)}× daha küçük yanıt; 1 KB = 1000 bayt).</p>
+      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400 break-all">Yanıt boyutu istemci tarafında ölçülmüştür. Grad-CAM hesabı her iki modda da yapılır; köprünün kazancı yanıt yükü ve kodlamadadır, hesaplamada değil. Kaynak: results/e2e_summary_{dgxspark_e2e,local_rtx3080,rpi4_e2e}_v2_gradcam_{image,text}_structured60.csv</p>
     </div>`;
   document.getElementById('bridgeBody').innerHTML = left + right;
 }
 
 /* ======================= 3. FAZ 1 ======================= */
 function p1Rows() {
-  return MODELS.map(m => { const a = acc(m), o = off(state.p1Dev, m); return { model: m, size_mb: a.size_mb, mean_auroc: a.mean_auroc, delta_auroc: a.delta_auroc, chexpert5_mean_auroc: a.chexpert5_mean_auroc, mean_opt_f1: a.mean_opt_f1, p50_ms: o.p50_ms, p95_ms: o.p95_ms, fps: o.fps }; });
+  return MODELS.map(m => { const a = acc(m), o = off(state.p1Dev, m); return { model: m, size_mb: a.size_mb, mean_auroc: a.mean_auroc, delta_auroc: a.delta_auroc, chexpert5_mean_auroc: a.chexpert5_mean_auroc, mean_opt_f1: a.mean_opt_f1, p50_ms: o.p50_ms, p95_ms: o.p95_ms, fps: o.fps, process_ram_mb: o.process_ram_mb, model_ram_delta_mb: o.model_ram_delta_mb }; });
 }
 function renderP1() {
   const d = state.p1Dev;
@@ -703,6 +727,57 @@ function renderP1() {
   document.getElementById('gpuNote').textContent = notes[d];
   renderP1Table();
   renderCal();
+  renderRam();
+}
+const RAM_METHOD = { rpi4: 'Linux VmHWM', dgxspark: 'Linux VmHWM', desktop_cpu: 'Windows peak_wset', rtx3080: 'Windows peak_wset' };
+function renderRam() {
+  const d = state.p1Dev, gpu = d === 'rtx3080' || d === 'dgxspark';
+  document.getElementById('ramDevName').textContent = DEV_LABEL[d];
+  document.getElementById('ramMethod').textContent = RAM_METHOD[d];
+  document.getElementById('ramSrc').textContent = `results/offline_benchmark_${d}.csv`;
+  mk('chRam', {
+    type: 'bar',
+    data: { labels: MODELS.map(m => SHORT[m]), datasets: [
+      { label: 'Oturum öncesi taban', data: MODELS.map(m => off(d, m).process_ram_mb - off(d, m).model_ram_delta_mb), backgroundColor: css('--neutral'), ...barStyle },
+      { label: 'Model/oturum ek belleği (Δ)', data: MODELS.map(m => off(d, m).model_ram_delta_mb), backgroundColor: MODELS.map(m => css(FAM_VAR[family(m)] === '--neutral' ? '--s3' : FAM_VAR[family(m)])), ...barStyle }] },
+    options: {
+      plugins: { tooltip: { callbacks: { title: i => MODEL_LABEL[MODELS[i[0].dataIndex]], label: c => ` ${c.dataset.label}: ${fmt(c.raw, 1)} MB`, afterBody: i => `Tepe RAM: ${fmt(off(d, MODELS[i[0].dataIndex]).process_ram_mb, 1)} MB` } } },
+      scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, title: { display: true, text: 'MB' } } }
+    }
+  });
+  const b = off(d, 'baseline_densenet121.onnx'), s = off(d, 'structured_60.onnx');
+  const rng = MODELS.map(m => off(d, m).process_ram_mb);
+  document.getElementById('ramNote').innerHTML = gpu
+    ? `<div class="font-bold">Bellek · ${DEV_LABEL[d]} (CUDA)</div>
+       <p class="mt-2">Tepe host RAM <strong class="num">${fmt(Math.min(...rng), 1)}–${fmt(Math.max(...rng), 1)} MB</strong> aralığındadır ve model boyutuyla orantılı değildir (temel ${fmt(b.process_ram_mb, 1)} MB, structured_60 ${fmt(s.process_ram_mb, 1)} MB).</p>
+       <p class="mt-2">CUDA yürütme sağlayıcısında host belleğini CUDA bağlamı, cuDNN/cuBLAS kütüphaneleri ve çalışma alanı tamponları belirler; ağırlıklar GPU belleğinde (DGX Spark'ta birleşik bellekte) tutulur. Bu nedenle GPU cihazlarında RAM sütunu model karşılaştırması için değil, oturumun host ayak izi olarak yorumlanmalıdır.</p>`
+    : `<div class="font-bold">Bellek · ${DEV_LABEL[d]} (CPU)</div>
+       <p class="mt-2">Tepe RAM, model boyutuyla birlikte düzenli azalır: temel <strong class="num">${fmt(b.process_ram_mb, 1)} MB</strong> → structured_60 <strong class="num">${fmt(s.process_ram_mb, 1)} MB</strong> (%${fmt((1 - s.process_ram_mb / b.process_ram_mb) * 100, 1)} azalma). Modelin ek belleği (Δ) ${fmt(b.model_ram_delta_mb, 1)} → ${fmt(s.model_ram_delta_mb, 1)} MB.</p>
+       <p class="mt-2">Yapısal olmayan modeller temel modelle aynı belleği kullanır (sıfırlar da saklanır).${d === 'rpi4' ? ' 2 GB RAM\'li Raspberry Pi 4\'te en büyük model bile fiziksel belleğin %' + fmt(Math.max(...rng) / 2048 * 100, 1) + '\'ini kullanır.' : ''}</p>`;
+}
+function renderStats() {
+  const S = DATA.stats.summary, pv = p => (p === null || p === undefined) ? '—' : fmt(p, 3);
+  const sig = p => p !== null && p !== undefined && p < 0.05;
+  document.getElementById('statsTable').innerHTML = `
+    <thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr>
+      <th class="py-2 pr-3">Model</th><th class="py-2 pr-3 text-right">CheXpert-5 AUROC [%95 GA]</th><th class="py-2 pr-3 text-right">Δ temel [%95 GA]</th><th class="py-2 pr-3 text-right">p</th>
+      <th class="py-2 pr-3 text-right">13 sınıf AUROC</th><th class="py-2 pr-3 text-right">Δ temel [%95 GA]</th><th class="py-2 pr-3 text-right">p</th><th class="py-2 pr-3 text-right">ECE (CheXpert-5)</th></tr></thead>
+    <tbody>${S.map(r => `<tr class="border-b border-slate-100 dark:border-ink-800 ${r.model === 'structured_60.onnx' ? 'bg-sky-50/70 dark:bg-sky-900/10' : ''}">
+      <td class="py-1.5 pr-3">${MODEL_LABEL[r.model] || esc(r.model)}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.chexpert5_auroc, 4)} [${fmt(r.chexpert5_ci_lo, 3)}–${fmt(r.chexpert5_ci_hi, 3)}]</td>
+      <td class="py-1.5 pr-3 text-right">${r.chexpert5_boot_p === null ? '—' : `${r.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(r.chexpert5_delta_vs_baseline, 4)} [${fmt(r.chexpert5_delta_ci_lo, 3)}–${fmt(r.chexpert5_delta_ci_hi, 3)}]`}</td>
+      <td class="py-1.5 pr-3 text-right ${sig(r.chexpert5_boot_p) ? 'font-bold text-rose-600' : ''}">${pv(r.chexpert5_boot_p)}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.mean13_auroc, 4)}</td>
+      <td class="py-1.5 pr-3 text-right">${r.mean13_boot_p === null ? '—' : `${r.mean13_delta_vs_baseline > 0 ? '+' : ''}${fmt(r.mean13_delta_vs_baseline, 4)} [${fmt(r.mean13_delta_ci_lo, 3)}–${fmt(r.mean13_delta_ci_hi, 3)}]`}</td>
+      <td class="py-1.5 pr-3 text-right ${sig(r.mean13_boot_p) ? 'font-bold text-rose-600' : ''}">${pv(r.mean13_boot_p)}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.chexpert5_mean_ece, 4)}</td></tr>`).join('')}</tbody>`;
+  const s60 = S.find(r => r.model === 'structured_60.onnx');
+  const sigCls = DATA.stats.per_class.filter(r => sig(r.delong_p_vs_baseline));
+  const pcB = DATA.per_class['baseline_densenet121.onnx'];
+  document.getElementById('statsNote').innerHTML = `
+    <p><strong>Ortalama düzeyde anlamlı kayıp yoktur:</strong> structured_60'ın CheXpert-5 farkı <strong class="num">${s60.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(s60.chexpert5_delta_vs_baseline, 4)}</strong> (p = ${fmt(s60.chexpert5_boot_p, 2)}), 13 sınıf ortalaması farkı <strong class="num">${fmt(s60.mean13_delta_vs_baseline, 4)}</strong> (%95 GA ${fmt(s60.mean13_delta_ci_lo, 3)}…${fmt(s60.mean13_delta_ci_hi, 3)}, p = ${fmt(s60.mean13_boot_p, 2)}); her iki güven aralığı da sıfırı içerir.</p>
+    <p class="mt-2"><strong>Sınıf düzeyinde (DeLong, structured_60 vs temel):</strong> ${sigCls.length ? sigCls.map(r => `${esc(cn(r.class))} AUROC ${fmt(pcB[r.class], 4)} → ${fmt(r.auroc, 4)}, p = ${fmt(r.delong_p_vs_baseline, 4)} (${r.positives} pozitif${r.low_support ? ', az örnek' : ''})`).join('; ') : 'anlamlı fark yok'}. ${sigCls.some(r => r.class === 'Pneumothorax') ? 'Pnömotoraks düşüşü istatistiksel olarak anlamlıdır ancak yalnızca 8 pozitif örneğe dayanır; klinik kullanım öncesi sınıf bazlı kabul ölçütü gerekir.' : ''}</p>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">%95 GA ve p: ${s60.n_boot} tekrarlı, hasta düzeyinde (${s60.n_patients} hasta, ${s60.n_images} görüntü) eşleştirilmiş bootstrap. DeLong p-değerleri görüntü düzeyindedir; pozitif sayısı 2'den az olan sınıflarda hesaplanmaz. Kaynak: results/stats/stats_summary.csv, results/stats/per_class.csv (<span class="font-mono">scripts/statistical_eval.py</span>).</p>`;
 }
 function renderCal() {
   const d = state.p1Dev;
@@ -742,6 +817,8 @@ function renderP1Table() {
       <td class="py-2 pr-3 text-right ${hi(r, 'p50_ms', false)}">${fmt(r.p50_ms)}</td>
       <td class="py-2 pr-3 text-right ${hi(r, 'p95_ms', false)}">${fmt(r.p95_ms)}</td>
       <td class="py-2 pr-3 text-right ${hi(r, 'fps', true)}">${fmt(r.fps, 1)}</td>
+      <td class="py-2 pr-3 text-right ${hi(r, 'process_ram_mb', false)}">${fmt(r.process_ram_mb, 1)}</td>
+      <td class="py-2 pr-3 text-right ${hi(r, 'model_ram_delta_mb', false)}">${fmt(r.model_ram_delta_mb, 1)}</td>
     </tr>`).join('');
   document.querySelectorAll('#p1Table th.sortable').forEach(th => th.setAttribute('aria-sort', th.dataset.k === state.sortK ? (state.sortDir === 1 ? 'ascending' : 'descending') : 'none'));
 }
@@ -881,81 +958,129 @@ function renderP2() {
 
 /* ======================= 5. FAZ 3 ======================= */
 function scenarioName(r) {
-  if (r.generate_report) return 'LLM raporu';
-  return (r.include_gradcam ? 'Grad-CAM · ' : 'Standart · ') + SHORT[r.model];
+  return r.scenario === 'llm' ? 'LLM raporu · ' + SHORT[r.model] : `${SCEN_LABEL[r.scenario]} · ${SHORT[r.model]}`;
 }
 function p3Rows(dev) {
-  const order = ['baseline_densenet121.onnx', 'structured_20.onnx', 'structured_40.onnx', 'structured_60.onnx'];
-  return DATA.phase3.filter(r => r.device === dev && !r.generate_report).sort((a, b) => (a.include_gradcam - b.include_gradcam) || (order.indexOf(a.model) - order.indexOf(b.model)));
+  const order = ['baseline_densenet121.onnx', 'structured_60.onnx'];
+  return DATA.phase3.filter(r => r.device === dev && r.scenario !== 'llm')
+    .sort((a, b) => (SCEN_ORDER.indexOf(a.scenario) - SCEN_ORDER.indexOf(b.scenario)) || (order.indexOf(a.model) - order.indexOf(b.model)));
+}
+function renderP3Static() {
+  const core = DATA.phase3.filter(r => r.scenario !== 'llm');
+  const llm = DATA.phase3.find(r => r.scenario === 'llm');
+  const fails = core.reduce((a, r) => a + r.failed_requests, 0);
+  const sum = core.reduce((a, r) => a + r.num_requests, 0);
+  const fr = [...new Set(core.map(r => `${r.frontal_count}/${r.lateral_count}`))].join(', ');
+  const rb = p3('rpi4', 'baseline_densenet121.onnx', 'gradcam_text'), rs = p3('rpi4', 'structured_60.onnx', 'gradcam_text');
+  const rbi = p3('rpi4', 'baseline_densenet121.onnx', 'gradcam_image'), rsi = p3('rpi4', 'structured_60.onnx', 'gradcam_image');
+  const kpi = (big, title, sub, foot) => `<div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <div class="text-2xl md:text-3xl font-extrabold tracking-tight text-sky-600 dark:text-sky-400 num">${big}</div>
+      <div class="mt-2 font-semibold">${title}</div><div class="mt-1 text-sm text-slate-600 dark:text-slate-400">${sub}</div>
+      <div class="mt-3 pt-3 border-t border-slate-100 dark:border-ink-800 text-xs text-slate-500 dark:text-slate-400 num">${foot}</div></div>`;
+  const pl = (d, m) => p3(d, m, 'plain');
+  document.getElementById('p3Kpis').innerHTML =
+    kpi(`${core.length} × ${core[0].num_requests}`, 'Çekirdek senaryo × istek', `3 donanım × 6 senaryo · toplam ${sum.toLocaleString('tr-TR')} istek`, `Hatalı istek: ${fails} · frontal/lateral: ${fr}`) +
+    kpi(`${fmt(pl('rpi4', 'baseline_densenet121.onnx').server_total_p50_ms / pl('rpi4', 'structured_60.onnx').server_total_p50_ms, 2)}×`, 'Raspberry Pi 4 sunucu hızlanması', `Standart senaryo, p50: ${fmt(pl('rpi4', 'baseline_densenet121.onnx').server_total_p50_ms)} → ${fmt(pl('rpi4', 'structured_60.onnx').server_total_p50_ms)} ms`, 'temel model → structured_60') +
+    kpi(`${fmt(rbi.gradcam_mean_ms / rsi.gradcam_mean_ms, 2)}×`, 'Eşleşmiş Grad-CAM hızlanması (RPi 4)', `Grad-CAM ort. ${fmt(rbi.gradcam_mean_ms)} → ${fmt(rsi.gradcam_mean_ms)} ms · sunucu p50 ${fmt(rbi.server_total_p50_ms)} → ${fmt(rsi.server_total_p50_ms)} ms (${fmt(rbi.server_total_p50_ms / rsi.server_total_p50_ms, 2)}×)`, `Görüntü modu · metin modunda ${fmt(rb.gradcam_mean_ms)} → ${fmt(rs.gradcam_mean_ms)} ms · ağırlık: ${esc(rsi.gradcam_checkpoint)}`) +
+    kpi(`${llm.num_requests - llm.failed_requests}/${llm.num_requests}`, 'Çevrimdışı klinik rapor (DGX Spark)', `qwen3.5:9b · istemci E2E p50 ${fmt(llm.client_e2e_p50_ms / 1000, 1)} s`, `LLM hatası: ${llm.llm_failures} · Grad-CAM metin ${fmt(llm.gradcam_mean_ms)} ms · ONNX p50 ${fmt(llm.inference_p50_ms)} ms`);
+  const B = 'baseline_densenet121.onnx', S = 'structured_60.onnx';
+  const cell = (b, s) => `<td class="py-1.5 pr-3 text-right">${fmt(b)} → ${fmt(s)}</td><td class="py-1.5 pr-3 text-right font-semibold">${fmt(b / s, 2)}×</td>`;
+  document.getElementById('p3Summary').innerHTML = `
+    <thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr>
+      <th class="py-2 pr-3">Donanım</th><th class="py-2 pr-3 text-right">Standart · çıkarım</th><th class="py-2 pr-3 text-right">hız</th>
+      <th class="py-2 pr-3 text-right">Standart · sunucu</th><th class="py-2 pr-3 text-right">hız</th>
+      <th class="py-2 pr-3 text-right">Grad-CAM metin · sunucu</th><th class="py-2 pr-3 text-right">hız</th>
+      <th class="py-2 pr-3 text-right">Grad-CAM görüntü · sunucu</th><th class="py-2 pr-3 text-right">hız</th>
+      <th class="py-2 pr-3 text-right">Ağ p50 (s60)</th><th class="py-2 pr-3 text-right">istek/s (s60)</th></tr></thead>
+    <tbody>${P3_DEVICES.map(d => { const pb = p3(d, B, 'plain'), ps = p3(d, S, 'plain'), tb = p3(d, B, 'gradcam_text'), ts = p3(d, S, 'gradcam_text'), ib = p3(d, B, 'gradcam_image'), is = p3(d, S, 'gradcam_image');
+      return `<tr class="border-b border-slate-100 dark:border-ink-800"><td class="py-1.5 pr-3 whitespace-nowrap"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[d])}"></span>${DEV_LABEL[d]}</td>
+        ${cell(pb.inference_p50_ms, ps.inference_p50_ms)}${cell(pb.server_total_p50_ms, ps.server_total_p50_ms)}${cell(tb.server_total_p50_ms, ts.server_total_p50_ms)}${cell(ib.server_total_p50_ms, is.server_total_p50_ms)}
+        <td class="py-1.5 pr-3 text-right">${fmt(ps.network_p50_ms)}</td><td class="py-1.5 pr-3 text-right">${fmt(ps.effective_throughput_rps, 1)}</td></tr>`; }).join('')}</tbody>`;
+  document.getElementById('p3SummaryNote').innerHTML = `Hızlanma = temel / structured_60 (p50). Budamanın kazancı donanım zayıfladıkça büyür: RTX 3080'de ≈1×, DGX Spark'ta ${fmt(p3('dgxspark', B, 'plain').server_total_p50_ms / p3('dgxspark', S, 'plain').server_total_p50_ms, 2)}×, Raspberry Pi 4'te ${fmt(p3('rpi4', B, 'plain').server_total_p50_ms / p3('rpi4', S, 'plain').server_total_p50_ms, 2)}×. Grad-CAM senaryolarında structured_60 eşleşmiş <span class="font-mono">structured_60_full.pth</span> ile, temel model <span class="font-mono">best_densenet121.pth</span> ile ısı haritası üretir. RTX 3080 ölçümleri localhost üzerindedir.`;
+  // termal
+  const th = DATA.thermal, maxT = th.reduce((a, t) => t.temp_c > a.temp_c ? t : a);
+  const allOk = th.every(t => t.throttled === '0x0');
+  document.getElementById('thermalNote').innerHTML = `<div class="font-bold">${allOk ? '✅' : '⚠️'} Raspberry Pi 4 termal kararlılık</div>
+    <p class="mt-2"><strong class="num">${th.length}</strong> kaydın ${allOk ? '<strong>tamamında</strong>' : `${th.filter(t => t.throttled === '0x0').length}'inde`} <span class="font-mono">throttled=0x0</span>: ölçümler boyunca frekans düşürme (throttling) veya düşük voltaj olayı yaşanmamıştır.</p>
+    <p class="mt-2">En yüksek sıcaklık <strong class="num">${fmt(maxT.temp_c, 1)} °C</strong> (${esc(maxT.label)}); Raspberry Pi 4'ün yumuşak kısma eşiği 80 °C'dir. Her model/senaryo öncesinde CPU'nun 60 °C altına soğuması beklenmiştir.</p>`;
+  document.getElementById('thermalTable').innerHTML = `<thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr><th class="py-1 pr-3">Saat</th><th class="py-1 pr-3">Aşama</th><th class="py-1 pr-3 text-right">Sıcaklık (°C)</th><th class="py-1 text-right">throttled</th></tr></thead>
+    <tbody>${th.map(t => `<tr class="border-b border-slate-100 dark:border-ink-800"><td class="py-1 pr-3">${esc(t.time)}</td><td class="py-1 pr-3 font-mono text-xs">${esc(t.label)}</td><td class="py-1 pr-3 text-right ${t === maxT ? 'font-bold' : ''}">${fmt(t.temp_c, 1)}</td><td class="py-1 text-right font-mono text-xs">${esc(t.throttled)}</td></tr>`).join('')}</tbody>`;
 }
 function renderP3() {
   const d = state.p3Dev, rows = p3Rows(d);
   document.getElementById('p3DevName').textContent = DEV_LABEL[d];
+  document.getElementById('p3N').textContent = `${rows[0].num_requests} istek / senaryo`;
+  const comp = [
+    { label: 'ONNX (ön işleme + çıkarım + son işleme)', f: r => r.server_total_mean_ms - r.gradcam_mean_ms - r.encode_mean_ms - r.llm_mean_ms, v: '--s1' },
+    { label: 'Grad-CAM', f: r => r.gradcam_mean_ms, v: '--s3' },
+    { label: 'JPEG/Base64 kodlama', f: r => r.encode_mean_ms, v: '--s4' },
+    { label: 'Ağ (istemci − sunucu)', f: r => r.network_mean_ms, v: '--s2' }];
   mk('chP3', {
     type: 'bar',
-    data: { labels: rows.map(scenarioName), datasets: [
-      { label: 'Sunucu hesaplama (total_server_ms)', data: rows.map(r => r.server_total_mean_ms), backgroundColor: css('--s1') },
-      { label: 'İstemci − sunucu (ağ / HTTP; Grad-CAM açıkken + Grad-CAM + JPEG/Base64)', data: rows.map(r => r.network_mean_ms), backgroundColor: css('--s2') }
-    ].map(ds => ({ ...ds, borderColor: css('--surface'), borderWidth: { right: 2 }, borderSkipped: false, maxBarThickness: 26 })) },
+    data: { labels: rows.map(scenarioName), datasets: comp.map(c => ({ label: c.label, data: rows.map(c.f), backgroundColor: css(c.v), borderColor: css('--surface'), borderWidth: { right: 2 }, borderSkipped: false, maxBarThickness: 26 })) },
     options: {
       indexAxis: 'y',
       plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: {
-        title: i => { const r = rows[i[0].dataIndex]; return `${DEV_LABEL[d]} · ${MODEL_LABEL[r.model]}${r.include_gradcam ? ' · Grad-CAM' : ''}`; },
-        label: c => ` ${c.datasetIndex === 0 ? 'Sunucu' : 'İstemci − sunucu'}: ${fmt(c.raw)} ms`,
-        afterBody: i => { const r = rows[i[0].dataIndex]; return [`İstemci E2E: ${fmt(r.client_e2e_mean_ms)} ms (p95 ${fmt(r.client_e2e_p95_ms)})`, `Çıkarım: ${fmt(r.inference_mean_ms)} ms · ${fmt(r.effective_throughput_rps)} istek/s`]; } } } },
-      scales: { x: { stacked: true, title: { display: true, text: 'ms' } }, y: { stacked: true, grid: { display: false } } }
+        title: i => { const r = rows[i[0].dataIndex]; return `${DEV_LABEL[d]} · ${MODEL_LABEL[r.model]} · ${SCEN_LABEL[r.scenario]}`; },
+        label: c => ` ${c.dataset.label}: ${fmt(c.raw)} ms`,
+        afterBody: i => { const r = rows[i[0].dataIndex]; return [`İstemci E2E: ${fmt(r.client_e2e_mean_ms)} ms (p50 ${fmt(r.client_e2e_p50_ms)}, p95 ${fmt(r.client_e2e_p95_ms)})`, `Yanıt: ${fmt(r.response_bytes_mean / 1000, 1)} KB · ${fmt(r.effective_throughput_rps)} istek/s`, r.gradcam_checkpoint ? `Grad-CAM ağırlığı: ${r.gradcam_checkpoint}` : '']; } } } },
+      scales: { x: { stacked: true, title: { display: true, text: 'ms (ortalama)' } }, y: { stacked: true, grid: { display: false } } }
     }
   });
   // Grad-CAM vurgu kartı
-  const std = p3(d, 'structured_60.onnx', false, false), gc = p3(d, 'structured_60.onnx', true, false);
+  const B = 'baseline_densenet121.onnx', S = 'structured_60.onnx';
+  const std = p3(d, S, 'plain'), gt = p3(d, S, 'gradcam_text'), gi = p3(d, S, 'gradcam_image'), bt = p3(d, B, 'gradcam_text');
   document.getElementById('gcHighlight').innerHTML = `
-    <div class="font-bold">🔍 Temel bulgu · Grad-CAM maliyeti nerede? (${DEV_LABEL[d]}, structured_60)</div>
+    <div class="font-bold">🔍 Grad-CAM maliyeti · ${DEV_LABEL[d]} (structured_60)</div>
     <div class="mt-3 grid grid-cols-2 gap-3 num">
-      <div class="rounded-lg bg-white/70 dark:bg-ink-900 p-3"><div class="text-xs text-slate-500 dark:text-slate-400">Sunucu <span class="font-mono">total_server_ms</span></div><div class="text-lg font-bold">${fmt(std.server_total_mean_ms)} → ${fmt(gc.server_total_mean_ms)}</div><div class="text-xs">${gc.server_total_mean_ms - std.server_total_mean_ms >= 0 ? '+' : ''}${fmt(gc.server_total_mean_ms - std.server_total_mean_ms)} ms · Grad-CAM <strong>dahil değil</strong></div></div>
-      <div class="rounded-lg bg-white/70 dark:bg-ink-900 p-3"><div class="text-xs text-slate-500 dark:text-slate-400">İstemci E2E</div><div class="text-lg font-bold">${fmt(std.client_e2e_mean_ms)} → ${fmt(gc.client_e2e_mean_ms)}</div><div class="text-xs">+${fmt(gc.client_e2e_mean_ms - std.client_e2e_mean_ms)} ms · Grad-CAM + JPEG/Base64 + aktarım</div></div>
+      <div class="rounded-lg bg-white/70 dark:bg-ink-900 p-3"><div class="text-xs text-slate-500 dark:text-slate-400">Sunucu p50: standart → metin köprüsü</div><div class="text-lg font-bold">${fmt(std.server_total_p50_ms)} → ${fmt(gt.server_total_p50_ms)}</div><div class="text-xs">Grad-CAM ort. ${fmt(gt.gradcam_mean_ms)} ms · ${esc(gt.gradcam_checkpoint)}</div></div>
+      <div class="rounded-lg bg-white/70 dark:bg-ink-900 p-3"><div class="text-xs text-slate-500 dark:text-slate-400">Görüntü modu ek yükü</div><div class="text-lg font-bold">+${fmt(gi.encode_mean_ms)} ms</div><div class="text-xs">kodlama · yanıt ${fmt(gi.response_bytes_mean / 1000, 1)} KB vs ${fmt(gt.response_bytes_mean / 1000, 1)} KB</div></div>
     </div>
-    <p class="mt-3">Sunucu zamanlayıcısı Grad-CAM'den önce durduğu için sunucu süresindeki küçük değişim Grad-CAM'i yansıtmaz. Gerçek maliyet istemci tarafında görülür.
-    ${d === 'rpi4' ? `Raspberry Pi 4'te “istemci − sunucu” süresi ${fmt(std.network_mean_ms)} ms'den ${fmt(gc.network_mean_ms)} ms'ye çıkar: PyTorch Grad-CAM (ileri + geri geçiş) CPU'da çalışır. Bu, maliyetin ağdan değil hesaplamadan geldiğini doğrular.` : ''}
-    ${d === 'rtx3080' ? `RTX 3080'de ek süre (${fmt(gc.network_mean_ms - std.network_mean_ms)} ms) DGX Spark'a göre daha yüksektir.` : ''}</p>`;
-  // LLM kartı
-  const llm = DATA.phase3.find(r => r.generate_report);
+    <p class="mt-3">Grad-CAM, PyTorch ileri + geri geçişi gerektirdiğinden sunucu süresinin baskın bileşenidir. Temel model ${fmt(bt.gradcam_mean_ms)} ms → eşleşmiş structured_60 ${fmt(gt.gradcam_mean_ms)} ms (${fmt(bt.gradcam_mean_ms / gt.gradcam_mean_ms, 2)}×, metin modu).
+    ${bt.gradcam_mean_ms / gt.gradcam_mean_ms > 1.1
+      ? `Budanmış ağırlıkla Grad-CAM de hızlanır; Grad-CAM'li bir istek ${fmt(p3(d, B, 'gradcam_text').server_total_p50_ms / 1000, 2)} sn'den ${fmt(gt.server_total_p50_ms / 1000, 2)} sn'ye iner (sunucu p50).`
+      : 'Bu GPU\'da budamanın Grad-CAM üzerindeki etkisi ölçüm gürültüsü düzeyindedir; süre muhtemelen hesaplamadan çok çekirdek başlatma ve senkronizasyon yüküyle sınırlıdır (ayrıca profillenmedi).'}</p>`;
+  // LLM kartı (v2)
+  const llm = DATA.phase3.find(r => r.scenario === 'llm');
   const full = DATA.cases.map(c => c.result.clinical_report.latency_ms);
-  const realNet = llm.network_mean_ms - llm.llm_mean_ms;
   document.getElementById('llmCard').innerHTML = `
-    <div class="font-bold">🧠 Çevrimdışı LLM gecikmesi (DGX Spark · qwen3.5:9b)</div>
+    <div class="font-bold">🧠 Çevrimdışı klinik rapor füzyonu (DGX Spark · qwen3.5:9b)</div>
     <table class="mt-3 w-full text-sm num">
       <tbody>
-        <tr><td class="py-1 text-slate-500 dark:text-slate-400">Benchmark (${llm.num_requests} istek, <span class="font-mono">max_tokens=300</span>)</td><td class="text-right font-semibold">${fmt(llm.llm_mean_ms / 1000, 2)} s</td></tr>
-        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· İstemci E2E ort. / p95</td><td class="text-right">${fmt(llm.client_e2e_mean_ms)} / ${fmt(llm.client_e2e_p95_ms)} ms</td></tr>
-        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· Sunucu (ONNX) ort.</td><td class="text-right">${fmt(llm.server_total_mean_ms)} ms</td></tr>
-        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· Gerçek ağ (istemci − sunucu − LLM)</td><td class="text-right">${fmt(realNet)} ms</td></tr>
-        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">Tam rapor (3 vaka, <span class="font-mono">max_tokens=2500</span>)</td><td class="text-right font-semibold">${full.map(x => fmt(x / 1000, 2)).join(' / ')} s</td></tr>
+        <tr><td class="py-1 text-slate-500 dark:text-slate-400">Başarılı istek / LLM hatası</td><td class="text-right font-semibold">${llm.num_requests - llm.failed_requests}/${llm.num_requests} · ${llm.llm_failures}</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">İstemci E2E p50 / p95</td><td class="text-right font-semibold">${fmt(llm.client_e2e_p50_ms / 1000, 2)} / ${fmt(llm.client_e2e_p95_ms / 1000, 2)} s</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· LLM üretimi (ort.)</td><td class="text-right">${fmt(llm.llm_mean_ms / 1000, 2)} s</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· Grad-CAM metin (ort.) · ${esc(llm.gradcam_checkpoint)}</td><td class="text-right">${fmt(llm.gradcam_mean_ms)} ms</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· ONNX çıkarım p50</td><td class="text-right">${fmt(llm.inference_p50_ms)} ms</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· Ağ p50</td><td class="text-right">${fmt(llm.network_p50_ms)} ms</td></tr>
+        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">Örnek vaka raporları (3 vaka, önceki istem)</td><td class="text-right">${full.map(x => fmt(x / 1000, 1)).join(' / ')} s</td></tr>
       </tbody>
     </table>
     <div class="mt-3">
-      <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">Benchmark isteğinde sürenin dağılımı</div>
+      <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">İstek süresinin dağılımı</div>
       <div class="flex h-3 rounded overflow-hidden" role="img" aria-label="LLM süresi payı">
         <div style="width:${(llm.llm_mean_ms / llm.client_e2e_mean_ms * 100).toFixed(2)}%;background:var(--s3)"></div>
         <div style="width:${Math.max(0.6, (llm.client_e2e_mean_ms - llm.llm_mean_ms) / llm.client_e2e_mean_ms * 100).toFixed(2)}%;background:var(--s1);margin-left:2px"></div>
       </div>
-      <div class="mt-1 text-xs text-slate-500 dark:text-slate-400 num"><span class="swatch" style="background:var(--s3)"></span> LLM %${fmt(llm.llm_mean_ms / llm.client_e2e_mean_ms * 100, 2)} · <span class="swatch" style="background:var(--s1)"></span> ONNX + ağ %${fmt((llm.client_e2e_mean_ms - llm.llm_mean_ms) / llm.client_e2e_mean_ms * 100, 2)}</div>
+      <div class="mt-1 text-xs text-slate-500 dark:text-slate-400 num"><span class="swatch" style="background:var(--s3)"></span> LLM %${fmt(llm.llm_mean_ms / llm.client_e2e_mean_ms * 100, 2)} · <span class="swatch" style="background:var(--s1)"></span> ONNX + Grad-CAM + ağ %${fmt((llm.client_e2e_mean_ms - llm.llm_mean_ms) / llm.client_e2e_mean_ms * 100, 2)}</div>
     </div>
-    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Rapor üretimi, görüntü sınıflandırmadan yaklaşık üç büyüklük mertebesi daha yavaştır. LLM adımı isteğe bağlıdır (<span class="font-mono">generate_report=true</span>), ancak mevcut sürümde <span class="font-mono">/predict</span> isteği içinde eşzamanlı (senkron) çalışır; istemci LLM yanıtı tamamlanana kadar bekler. Asenkron kuyruk, gelecek çalışma için bir iyileştirme adayıdır.</p>`;
+    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">${llm.frontal_count} frontal / ${llm.lateral_count} lateral görüntü. Rapor üretimi görüntü sınıflandırmadan yaklaşık dört büyüklük mertebesi yavaştır; LLM adımı isteğe bağlıdır (<span class="font-mono">generate_report=true</span>) ve <span class="font-mono">/predict</span> içinde senkron çalışır. Asenkron kuyruk gelecek çalışma adayıdır. Kaynak: results/${llm.source}</p>`;
   // tablo
-  const all = DATA.phase3.slice().sort((a, b) => DEVICES.indexOf(b.device) - DEVICES.indexOf(a.device) || a.generate_report - b.generate_report || a.include_gradcam - b.include_gradcam || MODELS.indexOf(a.model) - MODELS.indexOf(b.model));
+  const all = DATA.phase3.slice().sort((a, b) => P3_DEVICES.indexOf(a.device) - P3_DEVICES.indexOf(b.device) || SCEN_ORDER.indexOf(a.scenario) - SCEN_ORDER.indexOf(b.scenario) || MODELS.indexOf(a.model) - MODELS.indexOf(b.model));
   document.getElementById('p3Table').innerHTML = `
     <thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr>
-      <th class="py-2 pr-3">Donanım</th><th class="py-2 pr-3">Senaryo</th><th class="py-2 pr-3">Model</th><th class="py-2 pr-3 text-right">n</th>
-      <th class="py-2 pr-3 text-right">İstemci E2E ort.</th><th class="py-2 pr-3 text-right">p95</th><th class="py-2 pr-3 text-right">İstemci − sunucu</th>
-      <th class="py-2 pr-3 text-right">Sunucu</th><th class="py-2 pr-3 text-right">Çıkarım</th><th class="py-2 pr-3 text-right">LLM</th><th class="py-2 pr-3 text-right">istek/s</th></tr></thead>
+      <th class="py-2 pr-3">Donanım</th><th class="py-2 pr-3">Senaryo</th><th class="py-2 pr-3">Model</th><th class="py-2 pr-3 text-right">n</th><th class="py-2 pr-3 text-right">Hata</th>
+      <th class="py-2 pr-3 text-right">İstemci p50</th><th class="py-2 pr-3 text-right">Sunucu p50</th><th class="py-2 pr-3 text-right">Çıkarım p50</th>
+      <th class="py-2 pr-3 text-right">Grad-CAM</th><th class="py-2 pr-3 text-right">Kodlama</th><th class="py-2 pr-3 text-right">LLM</th><th class="py-2 pr-3 text-right">Ağ p50</th>
+      <th class="py-2 pr-3 text-right">Yanıt (KB)</th><th class="py-2 pr-3">Grad-CAM ağırlığı</th></tr></thead>
     <tbody>${all.map(r => `<tr class="border-b border-slate-100 dark:border-ink-800 ${r.device === d ? '' : 'opacity-60'}">
       <td class="py-1.5 pr-3 whitespace-nowrap"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[r.device])}"></span>${DEV_LABEL[r.device]}</td>
-      <td class="py-1.5 pr-3">${r.generate_report ? 'LLM raporu' : r.include_gradcam ? 'Grad-CAM' : 'Standart'}</td>
-      <td class="py-1.5 pr-3 font-mono text-xs">${r.model}</td><td class="py-1.5 pr-3 text-right">${r.num_requests}</td>
-      <td class="py-1.5 pr-3 text-right">${fmt(r.client_e2e_mean_ms)}</td><td class="py-1.5 pr-3 text-right">${fmt(r.client_e2e_p95_ms)}</td>
-      <td class="py-1.5 pr-3 text-right">${fmt(r.network_mean_ms)}</td><td class="py-1.5 pr-3 text-right">${fmt(r.server_total_mean_ms)}</td>
-      <td class="py-1.5 pr-3 text-right">${fmt(r.inference_mean_ms)}</td><td class="py-1.5 pr-3 text-right">${r.llm_mean_ms ? fmt(r.llm_mean_ms) : '—'}</td>
-      <td class="py-1.5 pr-3 text-right">${fmt(r.effective_throughput_rps)}</td></tr>`).join('')}</tbody>`;
+      <td class="py-1.5 pr-3 whitespace-nowrap">${SCEN_LABEL[r.scenario]}</td>
+      <td class="py-1.5 pr-3 font-mono text-xs">${r.model}</td><td class="py-1.5 pr-3 text-right">${r.num_requests}</td><td class="py-1.5 pr-3 text-right">${r.failed_requests}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.client_e2e_p50_ms)}</td><td class="py-1.5 pr-3 text-right">${fmt(r.server_total_p50_ms)}</td><td class="py-1.5 pr-3 text-right">${fmt(r.inference_p50_ms)}</td>
+      <td class="py-1.5 pr-3 text-right">${r.gradcam_mean_ms ? fmt(r.gradcam_mean_ms) : '—'}</td><td class="py-1.5 pr-3 text-right">${r.encode_mean_ms ? fmt(r.encode_mean_ms) : '—'}</td>
+      <td class="py-1.5 pr-3 text-right">${r.llm_mean_ms ? fmt(r.llm_mean_ms) : '—'}</td><td class="py-1.5 pr-3 text-right">${fmt(r.network_p50_ms)}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.response_bytes_mean / 1000, 1)}</td><td class="py-1.5 pr-3 font-mono text-xs">${r.gradcam_checkpoint ? esc(r.gradcam_checkpoint) : '—'}</td></tr>`).join('')}</tbody>`;
 }
 
 /* ======================= 6. VAKALAR ======================= */
@@ -1027,7 +1152,7 @@ function renderCase() {
 /* ======================= BAŞLAT ======================= */
 function renderCharts() { chartDefaults(); renderP1(); renderCross(); renderPareto(); renderP2(); renderP3(); }
 function init() {
-  renderKPIs(); renderStep(); renderBridge(); renderPerClass(); renderCaseTabs(); renderCase();
+  renderKPIs(); renderStep(); renderBridge(); renderPerClass(); renderStats(); renderP3Static(); renderCaseTabs(); renderCase();
   const ep = d => [...new Set(DATA.offline[d].map(r => r.provider))].join(', ');
   document.getElementById('epDesk').textContent = `${ep('desktop_cpu')} (CPU) · ${ep('rtx3080')} (GPU)`;
   document.getElementById('epRpi').textContent = ep('rpi4');
@@ -1039,7 +1164,7 @@ function init() {
   bindSeg(devBtns('p1DevBtns', 'p1dev', DEVICES, state.p1Dev), 'p1dev', v => { state.p1Dev = v; renderP1(); });
   bindSeg(devBtns('parDevBtns', 'pardev', DEVICES, state.parDev), 'pardev', v => { state.parDev = v; renderPareto(); });
   bindSeg(devBtns('p2DevBtns', 'p2dev', DEVICES, state.p2Dev), 'p2dev', v => { state.p2Dev = v; renderP2(); });
-  bindSeg(devBtns('p3DevBtns', 'p3dev', ['dgxspark', 'rtx3080', 'rpi4'], state.p3Dev), 'p3dev', v => { state.p3Dev = v; renderP3(); });
+  bindSeg(devBtns('p3DevBtns', 'p3dev', P3_DEVICES, state.p3Dev), 'p3dev', v => { state.p3Dev = v; renderP3(); });
   bindSeg(document.querySelector('[data-p2]').parentElement, 'p2', v => { state.p2Mode = v; renderP2(); });
   bindSeg(document.querySelector('[data-bridge]').parentElement, 'bridge', v => { state.bridge = v; renderBridge(); });
   document.querySelectorAll('.step-card').forEach(b => b.addEventListener('click', () => {

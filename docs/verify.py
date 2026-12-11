@@ -44,7 +44,7 @@ for d in ("rpi4", "desktop_cpu", "rtx3080", "dgxspark"):
         e = next(x for x in D["offline"][d] if x["model"] == r["model"])
         for k, v in r.items():
             cmp(f"off {d} {r['model']} {k}", e[k], v)
-for kind, key in (("phase2_summary_*.csv", "phase2"), ("e2e_summary_*.csv", "phase3")):
+for kind, key in (("phase2_summary_*.csv", "phase2"), ("e2e_summary_*_v2_*.csv", "phase3")):
     files = glob.glob(os.path.join(RES, kind))
     assert len(files) == len(D[key]), (key, len(files), len(D[key]))
     for f in files:
@@ -61,6 +61,29 @@ for r2 in D["phase2"]:
     cmp(f"p2det {r2['tag']} p50", r2["details_io_p50_ms"], str(round(statistics.median(io), 2)))
     cmp(f"p2det {r2['tag']} max", r2["details_io_max_ms"], str(max(io)))
     cmp(f"p2det {r2['tag']} gt15", r2["details_io_gt15_count"], str(sum(1 for x in io if x > 15)))
+# phase3 senaryo anahtarı
+for r3 in D["phase3"]:
+    exp = "llm" if r3["generate_report"] else ("gradcam_" + (r3["gradcam_format"] or "image") if r3["include_gradcam"] else "plain")
+    cmp(f"phase3 {r3['tag']} scenario", r3["scenario"], exp)
+# istatistik CSV'leri
+for r in rows(os.path.join(RES, "stats", "stats_summary.csv")):
+    e = next(x for x in D["stats"]["summary"] if x["model"] == r["model"])
+    for k, v in r.items():
+        cmp(f"stats {r['model']} {k}", e[k], v)
+s60_pc = [r for r in rows(os.path.join(RES, "stats", "per_class.csv")) if r["model"] == "structured_60.onnx"]
+assert len(s60_pc) == len(D["stats"]["per_class"]), "stats per_class satır sayısı"
+for r in s60_pc:
+    e = next(x for x in D["stats"]["per_class"] if x["class"] == r["class"])
+    for k, v in r.items():
+        cmp(f"stats_pc {r['class']} {k}", e[k], v)
+# termal log (ham satırlarla bire bir)
+th_lines = [ln.strip() for ln in open(os.path.join(RES, "rpi4_thermal_log.txt"), encoding="utf-8") if ln.strip()]
+assert len(th_lines) == len(D["thermal"]), ("thermal", len(th_lines), len(D["thermal"]))
+for ln, t in zip(th_lines, D["thermal"]):
+    checked += 1
+    if ln != f"[{t['time']}] [{t['label']}] temp={t['temp_c']}'C | throttled={t['throttled']}":
+        bad += 1
+        print("MISMATCH thermal", ln, t)
 assert D["thresholds"] == json.load(open(os.path.join(RES, "thresholds.json"), encoding="utf-8"))
 assert D["cases"] == json.load(open(os.path.join(RES, "dgxspark_sample_clinical_reports.json"), encoding="utf-8"))
 # headline numbers quoted in hard-coded prose

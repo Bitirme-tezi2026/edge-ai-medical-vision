@@ -2,7 +2,7 @@
 
 Usage (repo root):  python docs/build.py   then   python docs/verify.py
 """
-import csv, glob, json, os, sys
+import csv, glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(HERE)
@@ -61,11 +61,46 @@ for f in glob.glob(os.path.join(RES, "phase2_summary_*.csv")):
 p2.sort(key=lambda r: (order_dev.index(r["device"]), order_model.index(r["model"])))
 data["phase2"] = p2
 
+def scenario_of(r):
+    """v2 senaryo anahtarı: plain / gradcam_text / gradcam_image / llm."""
+    if r["generate_report"]:
+        return "llm"
+    if r["include_gradcam"]:
+        return "gradcam_" + (r["gradcam_format"] or "image")
+    return "plain"
+
+
+# Yalnızca v2 Faz 3 dosyaları: v1 satırları Grad-CAM/LLM süresini ağ süresine sayıyordu (karşılaştırılamaz).
 p3 = []
-for f in glob.glob(os.path.join(RES, "e2e_summary_*.csv")):
+for f in sorted(glob.glob(os.path.join(RES, "e2e_summary_*_v2_*.csv"))):
     for r in read(f):
-        r["device"] = device_of(r["tag"]); r["source"] = os.path.basename(f); p3.append(r)
+        r["device"] = device_of(r["tag"]); r["source"] = os.path.basename(f); r["scenario"] = scenario_of(r)
+        p3.append(r)
 data["phase3"] = p3
+
+# İstatistiksel değerlendirme (scripts/statistical_eval.py çıktısı)
+data["stats"] = {
+    "summary": read(os.path.join(RES, "stats", "stats_summary.csv")),
+    "per_class": [r for r in read(os.path.join(RES, "stats", "per_class.csv")) if r["model"] == "structured_60.onnx"],
+}
+
+
+def parse_thermal(path):
+    """'[22:07:36] [ETIKET] temp=45.2'C | throttled=0x0' satırlarını ayrıştırır."""
+    out = []
+    pat = re.compile(r"^\[(?P<time>[^\]]+)\]\s+\[(?P<label>[^\]]*)\]\s+temp=(?P<temp>[\d.]+)'C\s+\|\s+throttled=(?P<thr>\S+)\s*$")
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            m = pat.match(line.strip())
+            if not m:
+                raise ValueError(f"Ayrıştırılamayan termal kayıt: {line!r}")
+            out.append({"time": m["time"], "label": m["label"], "temp_c": float(m["temp"]), "throttled": m["thr"]})
+    return out
+
+
+data["thermal"] = parse_thermal(os.path.join(RES, "rpi4_thermal_log.txt"))
 
 with open(os.path.join(RES, "thresholds.json"), encoding="utf-8") as fh:
     data["thresholds"] = json.load(fh)

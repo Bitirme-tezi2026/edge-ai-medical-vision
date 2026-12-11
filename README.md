@@ -10,6 +10,10 @@ This repository is a graduation thesis project. It studies how far a CheXpert De
 (structured and unstructured pruning, ONNX Runtime) before diagnostic accuracy degrades, and what that buys in latency,
 memory and payload size on four hardware tiers: Raspberry Pi 4 (2 GB), a desktop CPU, an RTX 3080 and a DGX Spark.
 
+**Live results dashboard:** <https://bitirme-tezi2026.github.io/edge-ai-medical-vision/> (built from `results/` by
+`docs/build.py`, verified by `docs/verify.py`, deployed by `.github/workflows/pages.yml` on every push to `main`).
+
+- [Results at a glance](#results-at-a-glance)
 - [Pipeline](#pipeline)
 - [Repository layout](#repository-layout)
 - [Setup](#setup)
@@ -20,6 +24,42 @@ memory and payload size on four hardware tiers: Raspberry Pi 4 (2 GB), a desktop
 - [License and citation](#license-and-citation)
 
 ---
+
+## Results at a glance
+
+Baseline `baseline_densenet121.onnx` (26.98 MB) vs. structured 60% pruning `structured_60.onnx` (4.40 MB, −83.7%).
+All latencies are batch 1, p50, in ms. See the [methodology notes](#methodology-notes-read-before-citing-numbers) before
+citing them.
+
+**Phase 1: offline inference** (`results/offline_benchmark_*.csv`, 234 validation images)
+
+| Metric | RTX 3080 (CUDA) | Desktop CPU | DGX Spark (CUDA) | Raspberry Pi 4 |
+|---|---|---|---|---|
+| Baseline p50 / FPS | 9.69 / 102.7 | 19.16 / 52.5 | 3.57 / 274.1 | 372.08 / 2.7 |
+| structured_60 p50 / FPS | 9.41 / 105.9 | 10.23 / 94.1 | 2.77 / 355.9 | 100.03 / 10.0 |
+| Pruning speedup | 1.03× | 1.87× | 1.29× | **3.72×** |
+| AUROC (13-class) baseline / s60 | 0.8393 / 0.8100 | 0.8394 / 0.8100 | 0.8393 / 0.8093 | 0.8394 / 0.8100 |
+| Peak process RAM baseline / s60 (MB) | 808.6 / 823.8\* | 258.2 / 213.9 | 1028.8 / 1085.1\* | 255.8 / 214.2 |
+
+\* CUDA devices: host RAM is dominated by the CUDA context and cuDNN libraries and does not track model size.
+Accuracy: CheXpert-5 AUROC 0.8802 → 0.8846 (Δ +0.0044, bootstrap p = 0.51). The 13-class mean Δ is −0.029
+(95% CI −0.054…+0.012, p = 0.25). Per class, Pneumothorax drops significantly (DeLong p = 0.007, only 8 positives).
+
+**Phase 3 v2: FastAPI end to end** (`results/e2e_summary_*_v2_*.csv`, 234 requests per scenario, 202 frontal / 32
+lateral, 0 failed requests in all 18 core scenarios)
+
+| Server p50 (ms), baseline → s60 | RTX 3080 (localhost) | DGX Spark | Raspberry Pi 4 |
+|---|---|---|---|
+| Standard | 12.53 → 12.71 (0.99×) | 4.87 → 3.88 (1.26×) | 383.97 → 110.59 (**3.47×**) |
+| Grad-CAM, text bridge | 75.84 → 79.55 | 27.62 → 27.20 | 2799.56 → 1058.01 (**2.65×**) |
+| Grad-CAM, Base64 image | 77.96 → 81.69 | 29.23 → 28.77 | 2800.32 → 1067.49 (**2.62×**) |
+| Grad-CAM mean, baseline → matched s60 | 61.98 → 64.54 | 22.26 → 23.03 | 2411.07 → 944.12 (2.54×, text) |
+| Response size, image → text (s60) | 60.3 → 2.4 KB | 60.3 → 2.4 KB | 60.3 → 2.4 KB (−96%) |
+
+Grad-CAM for `structured_60` uses the matched PyTorch twin `structured_60_full.pth`. The offline clinical-report
+scenario on DGX Spark (`qwen3.5:9b` with the text bridge) ran 30/30 requests with 0 LLM failures: client p50 64.6 s,
+Grad-CAM text 26.19 ms, ONNX inference p50 3.14 ms. On the Raspberry Pi 4 all 14 thermal log entries show
+`throttled=0x0` (max 74.0 °C, `results/rpi4_thermal_log.txt`).
 
 ## Pipeline
 
@@ -143,7 +183,7 @@ LLM_MODEL_NAME=qwen3.5:9b LLM_TIMEOUT_S=150 uvicorn api.api:app --port 8000 &
 python benchmark_e2e.py --url http://127.0.0.1:8000 --report --timeout 180 --tag dgxspark_e2e_v2_llm_structured60
 python scripts/validate_llm_reports.py <saved /predict responses>.json --strict
 
-# --- Dashboard ---
+# --- Dashboard (CI rebuilds, verifies and deploys it on every push to main) ---
 python docs/build.py && python docs/verify.py
 ```
 
@@ -194,8 +234,9 @@ Endpoints:
 7. **Benchmarks.** Batch size 1 with warm-up runs.
    - On the Raspberry Pi, every model waits until the CPU is below 60 °C, and the `vcgencmd get_throttled` status is
      reported (`--remote-thermal` does this through `/thermal` when the client is remote).
-   - Phase 1 measures each model in a fresh subprocess. `process_ram_mb` is peak RSS and `model_ram_delta_mb` is peak
-     RSS minus pre-session RSS. GPU memory is not included.
+   - Phase 1 measures each model in a fresh subprocess, which reports its own peak RSS: `/proc/self/status` VmHWM on
+     Linux and `peak_wset` on Windows (`ru_maxrss` is not used because it inherits the parent's peak across `exec`).
+     `process_ram_mb` is that peak and `model_ram_delta_mb` is peak minus pre-session RSS. GPU memory is not included.
    - ORT version and thread count are recorded in the CSVs.
    - Phase 3 rows recorded before the timing change counted Grad-CAM and LLM time as "network" and are not comparable
      with v2 rows.
@@ -211,7 +252,8 @@ Endpoints:
 | Desktop GPU | NVIDIA GeForce RTX 3080 (10 GB) | ONNX Runtime CUDA | Windows; training and pruning machine |
 | Server | NVIDIA DGX Spark (GB10, ARM64, unified memory) | ONNX Runtime CUDA | Also hosts the Ollama LLM |
 
-Software tested: Python 3.12, PyTorch 2.5.1 (CUDA 12.1), torchvision 0.20.1, onnxruntime-gpu 1.26.0,
+Software tested: Python 3.12, PyTorch 2.5.1 (CUDA 12.1), torchvision 0.20.1, onnxruntime-gpu 1.26.0 (RTX 3080 and
+desktop CPU; DGX Spark and Raspberry Pi 4 ran onnxruntime 1.32.0),
 torch-pruning 1.6.1, FastAPI 0.142. Exact pins are in `requirements.txt`. Each benchmark CSV records its own
 `ort_version` and `intra_op_threads`.
 
