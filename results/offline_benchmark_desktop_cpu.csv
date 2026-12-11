@@ -1,8 +1,8 @@
-model,provider,size_mb,mean_auroc,mean_opt_f1,f1_at_05,mean_ms,p50_ms,p95_ms,fps,process_ram_mb,model_ram_delta_mb
-baseline_densenet121.onnx,CPUExecutionProvider,26.98,0.8394,0.46,0.3416,18.2,18.32,19.8,54.9,773.6,88.5
-structured_20.onnx,CPUExecutionProvider,17.08,0.8157,0.4496,0.325,21.48,21.18,24.46,46.6,748.5,45.4
-structured_40.onnx,CPUExecutionProvider,9.8,0.7878,0.4412,0.3148,15.14,14.9,17.54,66.1,738.5,18.1
-structured_60.onnx,CPUExecutionProvider,4.4,0.81,0.4522,0.3162,9.66,9.49,11.81,103.6,731.9,9.9
-unstructured_20.onnx,CPUExecutionProvider,26.98,0.8143,0.4315,0.3083,18.54,18.7,19.79,53.9,758.8,36.8
-unstructured_40.onnx,CPUExecutionProvider,26.98,0.8412,0.4481,0.333,18.03,18.1,19.55,55.5,759.0,50.6
-unstructured_60.onnx,CPUExecutionProvider,26.98,0.8101,0.4496,0.341,18.49,18.77,19.8,54.1,759.2,49.7
+model,provider,size_mb,mean_auroc,mean_opt_f1,f1_at_05,mean_ms,p50_ms,p95_ms,fps,process_ram_mb,model_ram_delta_mb,ort_version,intra_op_threads,ram_measurement
+git add results/ benchmark_onnx.py,CPUExecutionProvider,26.98,0.8394,0.46,0.3416,19.03,19.16,20.14,52.5,258.2,71.9,1.26.0,auto,isolated_subprocess_peak_rss
+"git commit -m ""results: add RTX 3080 v2 e2e benchmarks and isolated GPU/CPU RAM measurements""",CPUExecutionProvider,17.08,0.8157,0.4496,0.325,24.62,24.82,26.89,40.6,239.6,53.3,1.26.0,auto,isolated_subprocess_peak_rss
+git push,CPUExecutionProvider,9.8,0.7878,0.4412,0.3148,17.16,17.04,19.33,58.3,228.8,42.6,1.26.0,auto,isolated_subprocess_peak_rss
+structured_60.onnx,CPUExecutionProvider,4.4,0.81,0.4522,0.3162,10.63,10.23,12.32,94.1,213.9,27.7,1.26.0,auto,isolated_subprocess_peak_rss
+unstructured_20.onnx,CPUExecutionProvider,26.98,0.8143,0.4315,0.3083,19.26,19.32,20.56,51.9,258.1,72.0,1.26.0,auto,isolated_subprocess_peak_rss
+unstructured_40.onnx,CPUExecutionProvider,26.98,0.8412,0.4481,0.333,19.42,19.38,21.34,51.5,257.9,71.6,1.26.0,auto,isolated_subprocess_peak_rss
+unstructured_60.onnx,CPUExecutionProvider,26.98,0.8101,0.4496,0.341,19.23,19.24,20.55,52.0,257.2,71.0,1.26.0,auto,isolated_subprocess_peak_rss

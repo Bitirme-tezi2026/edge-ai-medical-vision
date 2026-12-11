@@ -1,6 +1,7 @@
 import argparse
 import csv
 import glob
+import importlib.util
 import multiprocessing as mp
 import os
 import shutil
@@ -48,12 +49,54 @@ def preload_dataset(loader) -> tuple[np.ndarray, np.ndarray]:
     return np.concatenate(images_list, axis=0), np.vstack(targets_list)
 
 
-def select_providers(device_flag: str):
+def _cuda_dll_dirs() -> list:
+    """CUDA/cuDNN DLL dizinleri: torch\\lib ve site-packages\\nvidia\\*\\bin (torch import EDİLMEDEN bulunur)."""
+    dirs = []
+    spec = importlib.util.find_spec("torch")
+    if spec is not None and spec.submodule_search_locations:
+        for loc in spec.submodule_search_locations:
+            torch_lib = os.path.join(loc, "lib")
+            if os.path.isdir(torch_lib):
+                dirs.append(torch_lib)
+    site_dir = os.path.dirname(os.path.dirname(os.path.abspath(ort.__file__)))
+    dirs.extend(d for d in glob.glob(os.path.join(site_dir, "nvidia", "*", "bin")) if os.path.isdir(d))
+    return dirs
+
+
+def _prepare_cuda_dlls() -> None:
+    """InferenceSession oluşturulmadan önce CUDA/cuDNN DLL'lerini yükler (spawn alt süreçlerinde de gerekli)."""
+    dll_dirs = _cuda_dll_dirs()
+    if hasattr(os, "add_dll_directory"):
+        for d in dll_dirs:
+            try:
+                os.add_dll_directory(d)
+            except OSError as exc:
+                print(f"UYARI: DLL dizini eklenemedi ({d}): {exc}")
+        if dll_dirs:
+            os.environ["PATH"] = os.pathsep.join(dll_dirs + [os.environ.get("PATH", "")])
     if hasattr(ort, "preload_dlls"):
-        ort.preload_dlls()
+        torch_lib = next((d for d in dll_dirs if os.path.basename(d) == "lib"), "")
+        try:
+            ort.preload_dlls(cuda=True, cudnn=True, directory=torch_lib)
+        except TypeError:
+            ort.preload_dlls()
+        except Exception as exc:  # Nihai karar aktif sağlayıcı doğrulamasında verilir
+            print(f"UYARI: ort.preload_dlls başarısız: {exc}")
+
+
+def select_providers(device_flag: str):
+    if device_flag == "cpu":
+        return ["CPUExecutionProvider"]
+    _prepare_cuda_dlls()
     available = ort.get_available_providers()
-    if device_flag in ("auto", "cuda") and "CUDAExecutionProvider" in available:
+    if "CUDAExecutionProvider" in available:
         return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+    if device_flag == "cuda":
+        raise RuntimeError(
+            f"--device cuda istendi ancak CUDAExecutionProvider mevcut değil (sağlayıcılar: {available}). "
+            "onnxruntime-gpu kurulu mu?"
+        )
+    print("UYARI: CUDAExecutionProvider kullanılamıyor; CPU ile devam ediliyor.")
     return ["CPUExecutionProvider"]
 
 
@@ -99,8 +142,12 @@ def _peak_rss_mb(process: psutil.Process) -> float:
         return info.rss / (1024 * 1024)
 
 
-def _isolated_benchmark_worker(onnx_path: str, images_npy: str, providers: list, threads: int, warmup_runs: int) -> dict:
+def _isolated_benchmark_worker(onnx_path: str, images_npy: str, providers: list, threads: int, warmup_runs: int,
+                               require_cuda: bool = False) -> dict:
     """Ayrı (spawn) alt süreçte tek bir modeli ölçer; bellek ölçümü diğer modellerden etkilenmez."""
+    # Spawn alt süreci ana süreçteki DLL yüklemesini devralmaz; CUDA DLL'leri burada, RSS ölçümünden önce yüklenir.
+    if "CUDAExecutionProvider" in providers:
+        _prepare_cuda_dlls()
     process = psutil.Process(os.getpid())
     images = np.load(images_npy)
     rss_before_mb = process.memory_info().rss / (1024 * 1024)
@@ -110,6 +157,11 @@ def _isolated_benchmark_worker(onnx_path: str, images_npy: str, providers: list,
         sess_options.intra_op_num_threads = threads
     session = ort.InferenceSession(onnx_path, sess_options=sess_options, providers=providers)
     active_provider = session.get_providers()[0]
+    if require_cuda and active_provider != "CUDAExecutionProvider":
+        raise RuntimeError(
+            f"--device cuda istendi ancak aktif sağlayıcı {active_provider} ({onnx_path}); "
+            "CUDA/cuDNN DLL'leri yüklenemedi."
+        )
     input_name = session.get_inputs()[0].name
 
     # Warm-up passes (excluded from timing)
@@ -138,9 +190,10 @@ def _isolated_benchmark_worker(onnx_path: str, images_npy: str, providers: list,
 
 
 def benchmark_model(onnx_path: str, images_npy: str, all_targets: np.ndarray, providers: list,
-                    threads: int = 0, warmup_runs: int = 10) -> dict:
+                    threads: int = 0, warmup_runs: int = 10, require_cuda: bool = False) -> dict:
     with ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn")) as pool:
-        res = pool.submit(_isolated_benchmark_worker, onnx_path, images_npy, providers, threads, warmup_runs).result()
+        res = pool.submit(_isolated_benchmark_worker, onnx_path, images_npy, providers, threads, warmup_runs,
+                          require_cuda).result()
 
     all_probs = 1.0 / (1.0 + np.exp(-res["logits"]))
     mean_auc, mean_opt_f1, fixed_macro_f1 = compute_chexpert_metrics(all_targets, all_probs)
@@ -221,7 +274,8 @@ def main():
     try:
         for onnx_path in onnx_files:
             wait_for_cooldown(os.path.basename(onnx_path))
-            row = benchmark_model(onnx_path, images_npy, all_targets, providers, args.threads, args.warmup)
+            row = benchmark_model(onnx_path, images_npy, all_targets, providers, args.threads, args.warmup,
+                                  require_cuda=(args.device == "cuda"))
             results.append(row)
             print(
                 f"{row['model']:<28} | {row['size_mb']:>8.2f} | {row['mean_auroc']:>7.4f} | {row['mean_opt_f1']:>7.4f} | "
