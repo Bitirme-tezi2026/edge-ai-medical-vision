@@ -84,6 +84,26 @@ for ln, t in zip(th_lines, D["thermal"]):
     if ln != f"[{t['time']}] [{t['label']}] temp={t['temp_c']}'C | throttled={t['throttled']}":
         bad += 1
         print("MISMATCH thermal", ln, t)
+# ONNX parity (scripts/verify_onnx_parity.py)
+par = rows(os.path.join(RES, "onnx_parity.csv"))
+assert len(par) == len(D["parity"]), "parity satır sayısı"
+for r in par:
+    e = next(x for x in D["parity"] if x["model"] == r["model"])
+    for k, v in r.items():
+        cmp(f"parity {r['model']} {k}", e[k], v)
+# Grad-CAM uyumu (scripts/eval_cam_agreement.py): özet bağımsız olarak yeniden hesaplanır
+cam = rows(os.path.join(RES, "cam_agreement_structured60.csv"))
+import math
+iou = [float(r["iou"]) for r in cam if r["iou"] and not math.isnan(float(r["iou"]))]
+rho = [float(r["spearman"]) for r in cam if r["spearman"] and not math.isnan(float(r["spearman"]))]
+C = D["cam_agreement"]
+for k, val in (("n", len(cam)), ("n_iou", len(iou)), ("n_spearman", len(rho)),
+               ("iou_mean", round(statistics.fmean(iou), 4)), ("iou_median", round(statistics.median(iou), 4)),
+               ("spearman_mean", round(statistics.fmean(rho), 4)), ("spearman_median", round(statistics.median(rho), 4)),
+               ("zone_match_pct", round(100 * sum(r["zone_match"] == "True" for r in cam) / len(cam), 1)),
+               ("top_class_match_pct", round(100 * sum(r["top_class_match"] == "True" for r in cam) / len(cam), 1))):
+    cmp(f"cam {k}", C[k], str(val))
+cmp("cam hist total", sum(C["iou_hist"]), str(len(iou)))
 assert D["thresholds"] == json.load(open(os.path.join(RES, "thresholds.json"), encoding="utf-8"))
 assert D["cases"] == json.load(open(os.path.join(RES, "dgxspark_sample_clinical_reports.json"), encoding="utf-8"))
 # headline numbers quoted in hard-coded prose

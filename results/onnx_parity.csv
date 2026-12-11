@@ -1,0 +1,8 @@
+model,pytorch_checkpoint,num_images,max_abs_logit_diff,mean_abs_logit_diff,max_abs_prob_diff,status
+baseline_densenet121.onnx,best_densenet121.pth,234,9.775e-06,7.635e-07,1.609e-06,OK
+structured_20.onnx,structured_20_full.pth,234,9.626e-06,8.29e-07,2.325e-06,OK
+structured_40.onnx,structured_40_full.pth,234,4.292e-06,8.176e-07,8.047e-07,OK
+structured_60.onnx,structured_60_full.pth,234,5.126e-06,6.706e-07,8.196e-07,OK
+unstructured_20.onnx,unstructured_20.pth,234,7.629e-06,8.342e-07,8.941e-07,OK
+unstructured_40.onnx,unstructured_40.pth,234,6.599e-06,8.032e-07,1.669e-06,OK
+unstructured_60.onnx,unstructured_60.pth,234,5.245e-06,8.856e-07,7.153e-07,OK

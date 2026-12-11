@@ -102,6 +102,37 @@ def parse_thermal(path):
 
 data["thermal"] = parse_thermal(os.path.join(RES, "rpi4_thermal_log.txt"))
 
+# PyTorch ↔ ONNX sayısal eşdeğerlik (scripts/verify_onnx_parity.py)
+data["parity"] = read(os.path.join(RES, "onnx_parity.csv"))
+
+
+def _median(v):
+    v = sorted(v)
+    n = len(v)
+    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+
+def cam_summary(path):
+    """scripts/eval_cam_agreement.py görüntü bazlı CSV'sinden özet (NaN değerler hariç, script ile aynı)."""
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    iou = [float(r["iou"]) for r in rows if r["iou"] not in ("", "nan")]
+    rho = [float(r["spearman"]) for r in rows if r["spearman"] not in ("", "nan")]
+    hist = [0] * 10
+    for x in iou:
+        hist[min(9, int(x * 10))] += 1
+    return {
+        "source": os.path.basename(path), "n": len(rows), "n_iou": len(iou), "n_spearman": len(rho),
+        "iou_mean": round(sum(iou) / len(iou), 4), "iou_median": round(_median(iou), 4),
+        "spearman_mean": round(sum(rho) / len(rho), 4), "spearman_median": round(_median(rho), 4),
+        "zone_match_pct": round(100 * sum(r["zone_match"] == "True" for r in rows) / len(rows), 1),
+        "top_class_match_pct": round(100 * sum(r["top_class_match"] == "True" for r in rows) / len(rows), 1),
+        "iou_hist": hist,
+    }
+
+
+data["cam_agreement"] = cam_summary(os.path.join(RES, "cam_agreement_structured60.csv"))
+
 with open(os.path.join(RES, "thresholds.json"), encoding="utf-8") as fh:
     data["thresholds"] = json.load(fh)
 with open(os.path.join(RES, "dgxspark_sample_clinical_reports.json"), encoding="utf-8") as fh:

@@ -75,6 +75,7 @@
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1 · Budama</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım & Pareto</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#dogrulama">Doğrulama</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Klinik Vakalar</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
     </div>
@@ -89,6 +90,7 @@
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#dogrulama">Doğrulama</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Vakalar</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
     </div>
@@ -426,6 +428,18 @@
       <table class="mt-3 w-full text-sm num" id="thermalTable"></table>
       <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Kaynak: results/rpi4_thermal_log.txt (<span class="font-mono">vcgencmd measure_temp</span> ve <span class="font-mono">get_throttled</span>)</p>
     </div>
+  </div>
+</section>
+
+<!-- ============ DOĞRULAMA & GÜVENCE ============ -->
+<section id="dogrulama" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Doğrulama &amp; Güvence Metrikleri</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Sonuçların güvenilirliğini dört bağımsız doğrulama betiği denetler (<code class="font-mono text-sm">scripts/</code>). Her kart, kanıtın hangi betikten ve hangi sonuç dosyasından geldiğini belirtir.</p>
+  <div class="mt-5 grid lg:grid-cols-2 gap-5">
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto" id="vParity"></div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vCam"></div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vStats"></div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vLlm"></div>
   </div>
 </section>
 
@@ -1087,6 +1101,57 @@ function renderP3() {
       <td class="py-1.5 pr-3 text-right">${fmt(r.response_bytes_mean / 1000, 1)}</td><td class="py-1.5 pr-3 font-mono text-xs">${r.gradcam_checkpoint ? esc(r.gradcam_checkpoint) : '—'}</td></tr>`).join('')}</tbody>`;
 }
 
+/* ======================= DOĞRULAMA & GÜVENCE ======================= */
+const sci = x => Number(x).toExponential(2).replace('.', ',').replace('e-', '×10⁻').replace(/⁻0?(\d)/, (m, d) => '⁻' + '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+const badge = (ok, txt) => `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${ok ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'}">${txt}</span>`;
+const vHead = (title, script, status) => `<div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="font-semibold">${title}</h3><div class="text-xs text-slate-500 dark:text-slate-400 font-mono">${script}</div></div>${status}</div>`;
+function renderValidation() {
+  // 1) ONNX parity
+  const P = DATA.parity, allOk = P.every(r => r.status === 'OK');
+  const maxL = Math.max(...P.map(r => r.max_abs_logit_diff)), maxP = Math.max(...P.map(r => r.max_abs_prob_diff));
+  document.getElementById('vParity').innerHTML = vHead('PyTorch ↔ ONNX sayısal eşdeğerlik', 'scripts/verify_onnx_parity.py', badge(allOk, allOk ? `${P.length}/${P.length} OK` : 'HATA')) + `
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Her ONNX modeli, dışa aktarıldığı PyTorch ağırlığıyla aynı ${P[0].num_images} doğrulama görüntüsünde (CPU, fp32) karşılaştırıldı. En büyük fark: logit <strong class="num">${sci(maxL)}</strong>, olasılık <strong class="num">${sci(maxP)}</strong> (tolerans 1×10⁻³ / 1×10⁻⁴).</p>
+    <table class="mt-3 w-full text-sm num"><thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr><th class="py-1 pr-2">Model</th><th class="py-1 pr-2">PyTorch ağırlığı</th><th class="py-1 pr-2 text-right">max |Δlogit|</th><th class="py-1 pr-2 text-right">ort. |Δlogit|</th><th class="py-1 pr-2 text-right">max |Δolasılık|</th><th class="py-1 text-right">Durum</th></tr></thead>
+    <tbody>${P.map(r => `<tr class="border-b border-slate-100 dark:border-ink-800"><td class="py-1 pr-2 whitespace-nowrap">${SHORT[r.model] || esc(r.model)}</td><td class="py-1 pr-2 font-mono text-xs">${esc(r.pytorch_checkpoint)}</td><td class="py-1 pr-2 text-right">${sci(r.max_abs_logit_diff)}</td><td class="py-1 pr-2 text-right">${sci(r.mean_abs_logit_diff)}</td><td class="py-1 pr-2 text-right">${sci(r.max_abs_prob_diff)}</td><td class="py-1 text-right">${badge(r.status === 'OK', esc(r.status))}</td></tr>`).join('')}</tbody></table>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Sonuç: ONNX dışa aktarımı modelin çıktısını değiştirmez; benchmark'larda ölçülen doğruluk PyTorch modeliyle aynıdır. Kaynak: results/onnx_parity.csv</p>`;
+  // 2) Grad-CAM uyumu
+  const C = DATA.cam_agreement;
+  document.getElementById('vCam').innerHTML = vHead('Grad-CAM uyumu · temel ↔ eşleşmiş structured_60', 'scripts/eval_cam_agreement.py', badge(false, 'orta düzey uyum')) + `
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">${C.n} frontal görüntüde iki model için aynı hedef sınıfın (temel modelin en olası patolojisi) Grad-CAM haritası karşılaştırıldı.</p>
+    <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 num">
+      ${[['IoU (CAM ≥ 0,6)', `${fmt(C.iou_mean, 3)}`, `medyan ${fmt(C.iou_median, 3)}`], ['Spearman (7×7)', `${fmt(C.spearman_mean, 3)}`, `medyan ${fmt(C.spearman_median, 3)}`], ['Zon metni aynı', `%${fmt(C.zone_match_pct, 1)}`, 'birebir eşleşme'], ['En olası patoloji aynı', `%${fmt(C.top_class_match_pct, 1)}`, 'No Finding hariç']].map(([k, v, s]) => `<div class="rounded-lg bg-slate-50 dark:bg-ink-950 border border-slate-200 dark:border-ink-800 p-2"><div class="text-[11px] text-slate-500 dark:text-slate-400">${k}</div><div class="text-lg font-bold">${v}</div><div class="text-[11px] text-slate-500 dark:text-slate-400">${s}</div></div>`).join('')}
+    </div>
+    <div class="chart-box mt-3 h-36"><canvas id="chCamIou" role="img" aria-label="Grad-CAM IoU dağılımı"></canvas></div>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Yorum: Isı haritaları genel yönelimde benzerdir (medyan Spearman ${fmt(C.spearman_median, 2)}), ancak yüksek aktivasyon alanının yeri her görüntüde korunmaz. Zon metni görüntülerin yalnızca %${fmt(C.zone_match_pct, 1)}'inde birebir aynıdır. Budama, modelin <em>nereye baktığını</em> kısmen değiştirir. Bu nedenle API, Grad-CAM'i sunulan modelin eşleşmiş ağırlığıyla hesaplar. Kaynak: results/${esc(C.source)}</p>`;
+  mk('chCamIou', {
+    type: 'bar',
+    data: { labels: C.iou_hist.map((_, i) => `${fmt(i / 10, 1)}–${fmt((i + 1) / 10, 1)}`), datasets: [{ label: 'Görüntü sayısı', data: C.iou_hist, backgroundColor: css('--s1'), ...barStyle }] },
+    options: { plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => `IoU ${i[0].label}`, label: c => ` ${c.raw} görüntü` } } },
+      scales: { x: { grid: { display: false }, title: { display: true, text: 'IoU aralığı' }, ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+  // 3) İstatistik özeti
+  const s60 = DATA.stats.summary.find(r => r.model === 'structured_60.onnx');
+  const ptx = DATA.stats.per_class.find(r => r.class === 'Pneumothorax');
+  document.getElementById('vStats').innerHTML = vHead('İstatistiksel anlamlılık (bootstrap + DeLong)', 'scripts/statistical_eval.py', badge(true, 'ortalamada anlamlı kayıp yok')) + `
+    <ul class="mt-3 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc pl-5">
+      <li>CheXpert-5 AUROC farkı (structured_60 − temel): <strong class="num">${s60.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(s60.chexpert5_delta_vs_baseline, 4)}</strong>, %95 GA ${fmt(s60.chexpert5_delta_ci_lo, 3)}…${fmt(s60.chexpert5_delta_ci_hi, 3)}, p = ${fmt(s60.chexpert5_boot_p, 2)}</li>
+      <li>13 sınıf ortalaması farkı: <strong class="num">${fmt(s60.mean13_delta_vs_baseline, 4)}</strong>, %95 GA ${fmt(s60.mean13_delta_ci_lo, 3)}…${fmt(s60.mean13_delta_ci_hi, 3)}, p = ${fmt(s60.mean13_boot_p, 2)}</li>
+      <li>Sınıf düzeyinde istisna: Pnömotoraks DeLong p = <strong class="num">${fmt(ptx.delong_p_vs_baseline, 4)}</strong> (${ptx.positives} pozitif; anlamlı düşüş)</li>
+      <li>Kalibrasyon (CheXpert-5 ort. ECE): ${fmt(s60.chexpert5_mean_ece, 4)}</li>
+    </ul>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">${s60.n_boot} tekrarlı hasta düzeyinde bootstrap (${s60.n_patients} hasta). Ayrıntılı tablo: <a class="underline" href="#faz1">Faz 1 · İstatistiksel anlamlılık</a>. Kaynak: results/stats/</p>`;
+  // 4) LLM rapor denetimi: güncel istemle üretilmiş rapor yok
+  document.getElementById('vLlm').innerHTML = vHead('LLM klinik rapor kural denetimi', 'scripts/validate_llm_reports.py', badge(false, 'bekliyor')) + `
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Her rapor için otomatik denetlenen kurallar (anti-halüsinasyon):</p>
+    <ul class="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-300 list-disc pl-5">
+      <li><strong>Cümle sayısı:</strong> 3–4 cümle, tek paragraf, Markdown/başlık yok</li>
+      <li><strong>Kapanış:</strong> son cümle sabit hekim doğrulaması cümlesi</li>
+      <li><strong>Sayılar:</strong> rapordaki her sayı LLM'e verilen girdide (olasılık, eşik, Grad-CAM kapsamı) bulunmalı</li>
+      <li><strong>Sınıflar:</strong> yalnızca verilen bulgu listesindeki patolojilerden söz edilmeli</li>
+    </ul>
+    <p class="mt-3 text-xs rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-2.5">Güncel istemle (<span class="font-mono">src/clinical_prompt.py</span>) üretilmiş rapor metinleri henüz kaydedilmedi. DGX Spark üzerindeki v2 LLM benchmark'ı yalnızca gecikme ve başarı durumunu kaydetmiştir (30/30, 0 LLM hatası). Kural denetimi sonuçları, güncel istemle DGX Spark'ta üretilecek raporlar üzerinde çalıştırıldıktan sonra burada yayımlanacaktır. Vaka inceleyicideki üç örnek rapor istemin önceki sürümüyle üretildiğinden bu kurallarla değerlendirilmemiştir.</p>`;
+}
+
 /* ======================= 6. VAKALAR ======================= */
 const CASE_META = [
   { tag: 'Temkinli şüphe', desc: 'Atelektazi %39,18 — eşiğin (0,28) üzerinde ancak düşük olasılık; rapor kesin tanı yerine klinik korelasyon önerir.',
@@ -1154,7 +1219,7 @@ function renderCase() {
 }
 
 /* ======================= BAŞLAT ======================= */
-function renderCharts() { chartDefaults(); renderP1(); renderCross(); renderPareto(); renderP2(); renderP3(); }
+function renderCharts() { chartDefaults(); renderP1(); renderCross(); renderPareto(); renderP2(); renderP3(); renderValidation(); }
 function init() {
   renderKPIs(); renderStep(); renderBridge(); renderPerClass(); renderStats(); renderP3Static(); renderCaseTabs(); renderCase();
   const ep = d => [...new Set(DATA.offline[d].map(r => r.provider))].join(', ');
