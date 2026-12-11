@@ -664,16 +664,20 @@ function renderBridge() {
         <li>LLM konumu tahmin etmez, ölçülmüş konumu metin olarak alır. Amaç uzamsal halüsinasyon riskini azaltmaktır (nicel olarak ölçülmedi).</li>
       </ul>
     </div>`;
+  // Aktif sekmenin sütunları vurgulanır, pasif modun sütunları soluklaştırılır (tüm sütunlar görünür kalır)
+  const ON = 'bg-sky-100/80 dark:bg-sky-900/30 text-sky-800 dark:text-sky-200 font-semibold', OFF = 'opacity-40';
+  const hl = isImg => `transition-all duration-200 ${isImg === b64 ? ON : OFF}`;
   const rowsHtml = pairs.map(p => `<tr class="border-t border-slate-100 dark:border-ink-800">
       <td class="py-1 pr-2 whitespace-nowrap"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[p.d])}"></span>${DEV_LABEL[p.d]}</td>
-      <td class="text-right pr-2">${kb(p.img.response_bytes_mean)}</td><td class="text-right pr-2">${kb(p.txt.response_bytes_mean)}</td>
-      <td class="text-right pr-2">${fmt(p.img.encode_mean_ms)} / ${fmt(p.txt.encode_mean_ms)}</td>
-      <td class="text-right pr-2">${fmt(p.img.server_total_p50_ms)}</td><td class="text-right font-semibold">${fmt(p.txt.server_total_p50_ms)}</td></tr>`).join('');
+      <td class="text-right px-2 ${hl(true)}">${kb(p.img.response_bytes_mean)}</td><td class="text-right px-2 ${hl(false)}">${kb(p.txt.response_bytes_mean)}</td>
+      <td class="text-right px-2"><span class="${hl(true)}">${fmt(p.img.encode_mean_ms)}</span> / <span class="${hl(false)}">${fmt(p.txt.encode_mean_ms)}</span></td>
+      <td class="text-right px-2 ${hl(true)}">${fmt(p.img.server_total_p50_ms)}</td><td class="text-right px-2 ${hl(false)}">${fmt(p.txt.server_total_p50_ms)}</td></tr>`).join('');
   const right = `
     <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4 overflow-x-auto">
       <div class="font-semibold">Ölçülen değerler · structured_60, eşleşmiş Grad-CAM (${pairs[0].img.num_requests} istek / senaryo)</div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Vurgulu sütunlar: seçili mod (<strong>${b64 ? 'Base64 ısı haritası' : 'Uzamsal-Metin Köprüsü'}</strong>)</p>
       <table class="mt-2 w-full text-sm num">
-        <thead class="text-left text-slate-500 dark:text-slate-400"><tr><th class="py-1 pr-2">Donanım</th><th class="text-right pr-2">Görüntü (KB)</th><th class="text-right pr-2">Metin (KB)</th><th class="text-right pr-2">Kodlama ms (görüntü / metin)</th><th class="text-right pr-2">Sunucu p50 görüntü</th><th class="text-right">Sunucu p50 metin</th></tr></thead>
+        <thead class="text-left text-slate-500 dark:text-slate-400"><tr><th class="py-1 pr-2">Donanım</th><th class="text-right px-2 ${hl(true)}">Görüntü (KB)</th><th class="text-right px-2 ${hl(false)}">Metin (KB)</th><th class="text-right px-2">Kodlama ms (görüntü / metin)</th><th class="text-right px-2 ${hl(true)}">Sunucu p50 görüntü</th><th class="text-right px-2 ${hl(false)}">Sunucu p50 metin</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>
       <p class="mt-2 text-sm"><strong>Metin köprüsü ağ yükünü %${fmt(saving, 1)} azaltır</strong> (~${fmt(ratio, 1)}× daha küçük yanıt; 1 KB = 1000 bayt).</p>
