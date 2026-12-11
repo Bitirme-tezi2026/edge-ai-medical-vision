@@ -1,0 +1,17 @@
+[21:07:56] [FAZ1_BASLANGIC] temp=40.9'C | throttled=0x0
+[21:18:01] [FAZ1_BITIS] temp=68.1'C | throttled=0x0
+[21:48:43] [FAZ1_BASLANGIC] temp=41.8'C | throttled=0x0
+[21:58:52] [FAZ1_BITIS] temp=69.1'C | throttled=0x0
+[22:02:00] [FAZ3_STRUCTURED60_BASLANGIC] temp=47.2'C | throttled=0x0
+[22:02:41] [FAZ3_STRUCTURED60_SADE_BITIS] temp=65.2'C | throttled=0x0
+[22:04:11] [FAZ3_STRUCTURED60_TEXT_BITIS] temp=68.1'C | throttled=0x0
+[22:04:17] [FAZ3_STRUCTURED60_IMAGE_BITIS] temp=62.3'C | throttled=0x0
+[22:07:36] [] temp=46.2'C | throttled=0x0
+[22:07:36] [FAZ3_STRUCTURED60_BASLANGIC] temp=45.2'C | throttled=0x0
+[22:08:17] [FAZ3_STRUCTURED60_SADE_BITIS] temp=61.3'C | throttled=0x0
+[22:18:47] [FAZ3_STRUCTURED60_TEXT_BITIS] temp=71.5'C | throttled=0x0
+[22:29:23] [FAZ3_STRUCTURED60_IMAGE_BITIS] temp=72.0'C | throttled=0x0
+[22:32:19] [FAZ3_BASELINE_BASLANGIC] temp=47.7'C | throttled=0x0
+[22:34:07] [FAZ3_BASELINE_SADE_BITIS] temp=71.5'C | throttled=0x0
+[22:45:59] [FAZ3_BASELINE_TEXT_BITIS] temp=72.0'C | throttled=0x0
+[22:57:51] [FAZ3_BASELINE_IMAGE_BITIS] temp=74.0'C | throttled=0x0

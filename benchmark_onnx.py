@@ -129,17 +129,30 @@ def compute_chexpert_metrics(all_targets: np.ndarray, all_probs: np.ndarray):
     return mean_auc, mean_opt_f1, fixed_macro_f1
 
 
-def _peak_rss_mb(process: psutil.Process) -> float:
-    """Sürecin ömür boyu tepe bellek kullanımı (MB). Windows: peak_wset, Linux: ru_maxrss (KB)."""
-    info = process.memory_info()
-    if hasattr(info, "peak_wset"):
-        return info.peak_wset / (1024 * 1024)
-    try:
+def _self_peak_rss_mb() -> float:
+    """YALNIZCA çağıran sürecin tepe fiziksel belleği (MiB); worker içinde, dönüşten hemen önce çağrılır.
+
+    Windows: peak_wset (bayt). Linux: /proc/self/status VmHWM (KiB); exec ile sıfırlanır. ru_maxrss ise
+    execve sırasında eski bellek alanının (spawn'ı başlatan ana sürecin) tepesini devralır, bu yüzden her
+    modelde aynı değeri verir. /proc okunamazsa ru_maxrss yedeğine düşülür. macOS: ru_maxrss (bayt).
+    RUSAGE_CHILDREN hiçbir yerde kullanılmaz.
+    """
+    if sys.platform == "win32":
+        return psutil.Process().memory_info().peak_wset / (1024.0 * 1024.0)
+    if sys.platform.startswith("linux"):
+        try:
+            with open("/proc/self/status", encoding="ascii") as f:
+                for line in f:
+                    if line.startswith("VmHWM:"):
+                        return int(line.split()[1]) / 1024.0
+        except (OSError, ValueError, IndexError):
+            pass
         import resource
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        return peak / (1024 * 1024) if sys.platform == "darwin" else peak / 1024
-    except ImportError:
-        return info.rss / (1024 * 1024)
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    if sys.platform == "darwin":
+        import resource
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024.0 * 1024.0)
+    return psutil.Process().memory_info().rss / (1024.0 * 1024.0)
 
 
 def _isolated_benchmark_worker(onnx_path: str, images_npy: str, providers: list, threads: int, warmup_runs: int,
@@ -150,7 +163,8 @@ def _isolated_benchmark_worker(onnx_path: str, images_npy: str, providers: list,
         _prepare_cuda_dlls()
     process = psutil.Process(os.getpid())
     images = np.load(images_npy)
-    rss_before_mb = process.memory_info().rss / (1024 * 1024)
+    # Oturum/model yüklemesi öncesi temel RSS (yalnızca veri kümesi yüklüyken)
+    baseline_rss_mb = process.memory_info().rss / (1024.0 * 1024.0)
 
     sess_options = ort.SessionOptions()
     if threads > 0:
@@ -179,13 +193,15 @@ def _isolated_benchmark_worker(onnx_path: str, images_npy: str, providers: list,
         latencies_ms.append((t1 - t0) * 1000.0)
         all_logits.append(logits[0])
 
+    # Çıkıştan hemen önce bu sürecin kendi tepe belleği; fark da burada hesaplanıp IPC ile döndürülür
+    process_ram_mb = _self_peak_rss_mb()
     return {
         "provider": active_provider,
         "latencies_ms": latencies_ms,
         "logits": np.vstack(all_logits),
-        "rss_before_mb": rss_before_mb,
-        "rss_after_mb": process.memory_info().rss / (1024 * 1024),
-        "peak_rss_mb": _peak_rss_mb(process),
+        "baseline_rss_mb": baseline_rss_mb,
+        "process_ram_mb": process_ram_mb,
+        "model_ram_delta_mb": max(0.0, process_ram_mb - baseline_rss_mb),
     }
 
 
@@ -216,10 +232,10 @@ def benchmark_model(onnx_path: str, images_npy: str, all_targets: np.ndarray, pr
         "p50_ms": round(p50_ms, 2),
         "p95_ms": round(p95_ms, 2),
         "fps": round(fps, 1),
-        # İzole alt sürecin tepe RSS'i (veri kümesi + ONNX Runtime + model). GPU belleği dahil değildir.
-        "process_ram_mb": round(res["peak_rss_mb"], 1),
-        # Tepe RSS - oturum öncesi RSS (yalnızca veri kümesi yüklüyken): modelin/oturumun ek tepe belleği.
-        "model_ram_delta_mb": round(max(0.0, res["peak_rss_mb"] - res["rss_before_mb"]), 1),
+        # İzole alt sürecin kendi ölçtüğü tepe RSS'i (Linux: VmHWM, Windows: peak_wset); GPU belleği dahil değildir.
+        "process_ram_mb": round(res["process_ram_mb"], 1),
+        # Worker'da hesaplanan tepe RSS - oturum öncesi temel RSS: modelin/oturumun ek tepe belleği.
+        "model_ram_delta_mb": round(res["model_ram_delta_mb"], 1),
         "ort_version": ort.__version__,
         "intra_op_threads": threads if threads > 0 else "auto",
         "ram_measurement": "isolated_subprocess_peak_rss",
