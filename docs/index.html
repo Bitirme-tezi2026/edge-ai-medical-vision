@@ -40,7 +40,14 @@
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --neutral: #64748b;
   }
   html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-  @media (max-width: 1023px) { html { scroll-padding-top: 112px; } }
+  @media (max-width: 1279px) { html { scroll-padding-top: 112px; } }
+  main .grid > * { min-width: 0; }
+  main p, main li, main figcaption { overflow-wrap: anywhere; }
+  details.fold > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::after { content: "Tabloyu göster ▾"; font-size: .75rem; font-weight: 500; white-space: nowrap; color: #0284c7; }
+  html.dark details.fold > summary::after { color: #38bdf8; }
+  details.fold[open] > summary::after { content: "Gizle ▴"; }
   body { font-feature-settings: "tnum" 1; }
   .num { font-variant-numeric: tabular-nums; }
   .card { background: var(--surface); }
@@ -69,27 +76,31 @@
 <nav class="sticky top-0 z-40 backdrop-blur bg-white/80 dark:bg-ink-950/80 border-b border-slate-200 dark:border-ink-800">
   <div class="max-w-7xl mx-auto px-4 h-14 flex items-center gap-4">
     <a href="#hero" class="font-bold tracking-tight whitespace-nowrap">CheXpert<span class="text-sky-600 dark:text-sky-400">-EdgeAI</span></a>
-    <div class="hidden lg:flex gap-1 text-sm text-slate-600 dark:text-slate-400 overflow-x-auto">
+    <div class="hidden xl:flex gap-1 text-sm whitespace-nowrap text-slate-600 dark:text-slate-400">
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#bulgular">Bulgular</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yontem">Yöntem</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#mimari">Mimari</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1 · Budama</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım & Pareto</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz2">Faz 2 · Yerel</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#dogrulama">Doğrulama</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Klinik Vakalar</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Vakalar</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
     </div>
-    <button id="themeBtn" class="ml-auto no-print text-sm px-3 py-1.5 rounded-lg border border-slate-300 dark:border-ink-800 hover:bg-slate-100 dark:hover:bg-ink-800" aria-label="Açık/koyu tema değiştir">
+    <button id="themeBtn" class="ml-auto no-print whitespace-nowrap text-sm px-3 py-1.5 rounded-lg border border-slate-300 dark:border-ink-800 hover:bg-slate-100 dark:hover:bg-ink-800" aria-label="Açık/koyu tema değiştir">
       <span class="dark:hidden">🌙 Koyu tema</span><span class="hidden dark:inline">☀️ Açık tema</span>
     </button>
   </div>
-  <div class="lg:hidden border-t border-slate-200 dark:border-ink-800 no-print">
+  <div class="xl:hidden border-t border-slate-200 dark:border-ink-800 no-print">
     <div class="max-w-7xl mx-auto px-2 py-1.5 flex gap-1 overflow-x-auto whitespace-nowrap text-sm text-slate-600 dark:text-slate-400" aria-label="Bölümler">
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#bulgular">Bulgular</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yontem">Yöntem</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#mimari">Mimari</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1 · Budama</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz2">Faz 2 · Yerel</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#dogrulama">Doğrulama</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Vakalar</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
@@ -100,19 +111,25 @@
 <main class="max-w-7xl mx-auto px-4 pb-20">
 
 <!-- ============ 1. HERO ============ -->
-<section id="hero" class="pt-12 pb-10">
+<section id="hero" class="pt-8 pb-6">
   <p class="text-xs font-semibold uppercase tracking-widest text-sky-600 dark:text-sky-400">Bitirme Tezi · Bulgular Paneli</p>
   <h1 class="mt-3 text-3xl md:text-5xl font-extrabold tracking-tight leading-tight">CheXpert-EdgeAI</h1>
   <p class="mt-3 text-lg md:text-2xl font-medium text-slate-700 dark:text-slate-300 max-w-4xl leading-snug">
     Uç Bilişim Tabanlı, Açıklanabilir (XAI) ve Çevrimdışı LLM Destekli Klinik Karar Destek Sistemi
   </p>
-  <p class="mt-4 text-slate-600 dark:text-slate-400 max-w-3xl">
-    14 CheXpert göğüs röntgeni bulgusunu sınıflandıran DenseNet-121 modeli budanmış, ONNX'e aktarılmış ve
-    dört farklı donanımda üç fazlı bir gecikme protokolüyle ölçülmüştür. Sunum katmanı FastAPI, Grad-CAM tabanlı
-    anatomik bölge çıkarımı ve kurum içi (on-premise) yerel LLM ile Türkçe radyoloji ön raporu üretir.
-    Bu sayfadaki tüm sayılar doğrudan <code class="font-mono text-sm">results/</code> klasöründeki CSV ve JSON dosyalarından alınmıştır.
+  <p class="mt-3 text-slate-600 dark:text-slate-400 max-w-3xl">
+    14 göğüs röntgeni bulgusunu sınıflandıran DenseNet-121 modeli budanarak küçültülmüş ve Raspberry Pi 4'ten DGX Spark'a dört donanımda ölçülmüştür.
   </p>
-  <div id="kpis" class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+</section>
+
+<!-- ============ TEMEL BULGULAR ============ -->
+<section id="bulgular" class="pb-10">
+  <h2 class="text-2xl font-bold tracking-tight">Temel Bulgular</h2>
+  <p id="keyVerdict" class="mt-2 text-lg leading-relaxed max-w-4xl"></p>
+  <div id="kpis" class="mt-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+  <div id="keyFindings" class="mt-4 grid md:grid-cols-3 gap-4 text-sm leading-relaxed"></div>
+  <div id="keyCaveat" class="mt-4 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-5 text-sm leading-relaxed"></div>
+  <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Sayılar <code class="font-mono">results/</code> klasöründeki ölçüm dosyalarından hesaplanır. Ayrıntılar aşağıdaki bölümlerdedir.</p>
 </section>
 
 <!-- ============ YÖNTEM, VERİ SETİ VE TEST ORTAMI ============ -->
@@ -336,17 +353,17 @@
     <p class="mt-2 text-xs text-slate-500 dark:text-slate-400" id="sensNote"></p>
   </div>
 
-  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
-    <h3 class="font-semibold">Sınıf bazında AUROC tablosu (14 patoloji × 7 model)</h3>
+  <details class="fold mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+    <summary><h3 class="font-semibold">Sınıf bazında AUROC tablosu (14 patoloji × 7 model)</h3></summary>
     <div class="overflow-x-auto mt-3"><table class="w-full text-xs num" id="pcTable"></table></div>
     <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Hücre tonu AUROC büyüklüğünü gösterir (tek renk, açıktan koyuya). “—”: doğrulama kümesinde pozitif örnek olmadığı için hesaplanamadı. Kaynak: results/per_class_auroc.csv</p>
-  </div>
+  </details>
 </section>
 
 <!-- ============ 4. DONANIM & PARETO ============ -->
 <section id="donanim" class="py-10 border-t border-slate-200 dark:border-ink-800">
   <h2 class="text-2xl font-bold tracking-tight">Donanımlar Arası Karşılaştırma ve Pareto Analizi</h2>
-  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Raspberry Pi 4, masaüstü CPU, RTX 3080 ve DGX Spark GB10 üzerinde aynı yedi ONNX modeli. Gecikmeler iki kat büyüklük mertebesine yayıldığı için gecikme eksenleri logaritmiktir.</p>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Raspberry Pi 4, masaüstü CPU, RTX 3080 ve DGX Spark GB10 üzerinde aynı yedi ONNX modeli. Gecikmeler iki büyüklük mertebesine yayıldığı için gecikme eksenleri logaritmiktir.</p>
 
   <figure class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
     <figcaption class="font-semibold">Faz 1 · p50 saf çıkarım gecikmesi, model × donanım (ms, log ölçek)</figcaption>
@@ -370,9 +387,16 @@
     </div>
   </div>
 
+</section>
+
+<!-- ============ FAZ 2 ============ -->
+<section id="faz2" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Faz 2 · Yerel Uçtan Uca Gecikme</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">HTTP katmanı olmadan, aynı cihazda görüntünün okunmasından sonuca kadar geçen süre ve bu sürenin adımlara dağılımı.</p>
+
   <figure class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <figcaption class="font-semibold">Faz 2 · Yerel uçtan uca (E2E) gecikme dağılımı</figcaption>
+      <figcaption class="font-semibold">Uçtan uca (E2E) gecikmenin adımlara dağılımı</figcaption>
       <div class="inline-flex rounded-lg border border-slate-300 dark:border-ink-800 overflow-hidden text-xs no-print" role="group" aria-label="Faz 2 görünüm">
         <button class="seg-btn px-3 py-1.5 border-r border-slate-300 dark:border-ink-800" data-p2="pct" aria-pressed="true">Pay (%) · tüm ölçümler</button>
         <button class="seg-btn px-3 py-1.5" data-p2="abs" aria-pressed="false">Mutlak (ms) · cihaz bazında</button>
@@ -415,19 +439,19 @@
     </div>
   </div>
 
-  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
-    <h3 class="font-semibold">Tüm Faz 3 senaryoları</h3>
-    <table class="mt-3 w-full text-sm num" id="p3Table"></table>
-    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">“Ağ” = istemci E2E − sunucu toplamı (saf ağ/HTTP süresi). Sunucu toplamı Grad-CAM, kodlama ve LLM adımlarını içerir. “Grad-CAM ağırlığı”, ısı haritasının hesaplandığı PyTorch modelidir (eşleşmiş: <span class="font-mono">structured_60_full.pth</span>). Masaüstü CPU için Faz 3 ölçümü yapılmamıştır; LLM senaryosu yalnızca DGX Spark'ta (30 istek) ölçülmüştür.</p>
-  </div>
+  <details class="fold mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+    <summary><h3 class="font-semibold">Tüm Faz 3 senaryoları</h3></summary>
+    <div class="overflow-x-auto"><table class="mt-3 w-full text-sm num" id="p3Table"></table></div>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">“Ağ” = istemci E2E − sunucu toplamı (saf ağ/HTTP süresi). Sunucu toplamı Grad-CAM, kodlama ve LLM adımlarını içerir. “Grad-CAM ağırlığı”, ısı haritasının hesaplandığı PyTorch modelidir (eşleşmiş: <span class="font-mono">structured_60_full.pth</span>). Masaüstü CPU için Faz 3 ölçümü yapılmamıştır; LLM senaryosu yalnızca DGX Spark'ta (30 istek) denenmiştir; rapor metinleri boş kaldığı için bu satırın LLM ve toplam süreleri rapor üretim süresi olarak kullanılamaz.</p>
+  </details>
 
-  <div class="mt-5 grid lg:grid-cols-[2fr_3fr] gap-5">
+  <div class="mt-5 grid lg:grid-cols-[2fr_3fr] items-start gap-5">
     <div class="rounded-2xl border border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-900/15 p-5 text-sm leading-relaxed" id="thermalNote"></div>
-    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
-      <h3 class="font-semibold">Raspberry Pi 4 termal kayıtları</h3>
-      <table class="mt-3 w-full text-sm num" id="thermalTable"></table>
+    <details class="fold card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+      <summary><h3 class="font-semibold">Raspberry Pi 4 termal kayıtları</h3></summary>
+      <div class="overflow-x-auto"><table class="mt-3 w-full text-sm num" id="thermalTable"></table></div>
       <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Kaynak: results/rpi4_thermal_log.txt (<span class="font-mono">vcgencmd measure_temp</span> ve <span class="font-mono">get_throttled</span>)</p>
-    </div>
+    </details>
   </div>
 </section>
 
@@ -515,7 +539,7 @@
     <li>Tüm gecikmeler batch = 1 ile, ısınma turlarından sonra ölçülmüştür. Raspberry Pi 4'te her modelden önce CPU sıcaklığının 60 °C altına inmesi beklenmiştir.</li>
     <li>Faz 3 v2 sunucu süresi (<code class="font-mono">total_server_ms</code>) Grad-CAM, kodlama ve LLM adımlarını kapsar; “istemci − sunucu” farkı saf ağ süresidir. Bu sayfa yalnızca v2 ölçümlerini kullanır (v1 dosyaları Grad-CAM/LLM süresini ağ süresine saydığı için karşılaştırılamaz).</li>
     <li>Bellek: izole alt süreç tepe belleği; Linux'ta <code class="font-mono">/proc/self/status VmHWM</code>, Windows'ta <code class="font-mono">peak_wset</code>. CUDA cihazlarında host RAM, CUDA bağlamı ve cuDNN kütüphanelerinin ayak izinden oluşur; GPU belleği dahil değildir.</li>
-    <li>LLM (<code class="font-mono">qwen3.5:9b</code>, <code class="font-mono">temperature = 0.2</code>, <code class="font-mono">seed = 42</code>) yalnızca DGX Spark'ta, 30 istekle ölçülmüştür. Vaka inceleyicideki üç örnek rapor istemin önceki (üç bölümlü) sürümüyle üretilmiştir.</li>
+    <li>LLM (<code class="font-mono">qwen3.5:9b</code>, <code class="font-mono">temperature = 0.2</code>, <code class="font-mono">seed = 42</code>) yalnızca DGX Spark'ta, 30 istekle denenmiştir; 2500 token sınırı nedeniyle rapor metinleri boş kaldığından bu ölçüm geçersizdir ve tekrarlanacaktır. Vaka inceleyicideki üç örnek rapor istemin önceki (üç bölümlü) sürümüyle üretilmiştir.</li>
     <li>Doğrulama kümesi ağırlık seçimi, öğrenme oranı planlaması ve eşik seçimi için de kullanılmıştır; ayrı bir test kümesi yoktur. Optimal F1 değerleri bu nedenle iyimserdir.</li>
     <li>Ortalama AUROC, az pozitif örnekli sınıflara (Akciğer Lezyonu, Diğer Plevral Bulgular) çok duyarlıdır; modeller arasındaki küçük farklar kesin üstünlük olarak yorumlanmamalıdır.</li>
     <li>Uzamsal-metin köprüsünün LLM halüsinasyonunu azaltma etkisi tasarım hedefidir; nicel olarak ölçülmemiştir.</li>
@@ -567,6 +591,8 @@ const s60pc = c => DATA.stats.per_class.find(r => r.class === c);
 // API ile aynı kural: optimal eşik taramasında F1 > 0 bulunamayan (0,5 varsayılan) veya < 2 pozitif örnekli sınıflar
 const UNCALIBRATED = DATA.classes.filter(c => DATA.thresholds.thresholds[c] === 0.5 || (s60pc(c) && s60pc(c).positives < 2));
 const charts = {};
+// Yazdırırken kapalı tablolar da görünsün
+window.addEventListener('beforeprint', () => document.querySelectorAll('details.fold').forEach(d => { d.open = true; }));
 
 function chartDefaults() {
   Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
@@ -602,12 +628,25 @@ function renderKPIs() {
   const dgx = off('dgxspark', 'structured_60.onnx');
   const rb = off('rpi4', 'baseline_densenet121.onnx'), rs = off('rpi4', 'structured_60.onnx');
   const st = DATA.stats.summary.find(r => r.model === 'structured_60.onnx');
+  const B = 'baseline_densenet121.onnx', S = 'structured_60.onnx';
+  const spd = d => off(d, B).p50_ms / off(d, S).p50_ms;
+  const sg = (x, d = 4) => (x > 0 ? '+' : '') + fmt(x, d);
   const cards = [
-    { big: '%' + fmt(red, 1), title: 'Model boyutunda azalma', sub: `${fmt(base.size_mb)} MB → ${fmt(s60.size_mb)} MB · <span class="font-mono">structured_60.onnx</span>`, foot: `AUROC ${fmt(base.mean_auroc, 4)} → ${fmt(s60.mean_auroc, 4)} · CheXpert-5 Δ ${st.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(st.chexpert5_delta_vs_baseline, 4)} (p = ${fmt(st.chexpert5_boot_p, 2)})` },
-    { big: fmt(rb.p50_ms / rs.p50_ms, 2) + '×', title: 'Uç cihazda hızlanma · Raspberry Pi 4', sub: `p50 ${fmt(rb.p50_ms)} → ${fmt(rs.p50_ms)} ms · ${fmt(rs.fps, 1)} FPS`, foot: `Tepe RAM ${fmt(rb.process_ram_mb, 1)} → ${fmt(rs.process_ram_mb, 1)} MB (2 GB cihaz)` },
-    { big: fmt(dgx.p50_ms) + ' ms', title: 'Saf çıkarım (p50) · DGX Spark GB10', sub: `${fmt(dgx.fps, 1)} FPS · CUDA Execution Provider`, foot: 'structured_60 · batch = 1' },
-    { big: '%100', title: 'Kurum içi (on-premise) raporlama', sub: 'Çevrimdışı <span class="font-mono">qwen3.5:9b</span> · bulut API yok', foot: 'Hasta verisi kurum dışına çıkmaz (KVKK açısından veri yerelliği)' }
+    { big: '%' + fmt(red, 1), title: 'Daha küçük model', sub: `${fmt(base.size_mb)} MB → ${fmt(s60.size_mb)} MB`, foot: 'Yapısal budama, %60 oranı (<span class="font-mono">structured_60</span>)' },
+    { big: fmt(spd('rpi4'), 2) + '×', title: 'Raspberry Pi 4\'te hızlanma', sub: `Çıkarım ${fmt(rb.p50_ms)} → ${fmt(rs.p50_ms)} ms (p50)`, foot: `${fmt(rb.fps, 1)} → ${fmt(rs.fps, 1)} görüntü/sn` },
+    { big: fmt(s60.chexpert5_mean_auroc, 4), title: 'CheXpert-5 AUROC', sub: `Temel model ${fmt(base.chexpert5_mean_auroc, 4)} · fark ${sg(st.chexpert5_delta_vs_baseline)}`, foot: `İstatistiksel olarak anlamlı fark yok (p = ${fmt(st.chexpert5_boot_p, 2)})` },
+    { big: fmt(dgx.p50_ms) + ' ms', title: 'En hızlı çıkarım · DGX Spark', sub: `${fmt(dgx.fps, 1)} görüntü/sn (p50, batch = 1)`, foot: `Temel model: ${fmt(off('dgxspark', B).p50_ms)} ms` }
   ];
+  document.getElementById('keyVerdict').innerHTML = `Model <strong>${fmt(base.size_mb / s60.size_mb, 1)} kat küçüldü</strong>, Raspberry Pi 4'te <strong>${fmt(spd('rpi4'), 1)} kat hızlandı</strong>; literatürde birincil kabul edilen beş bulguda (CheXpert-5) <strong>anlamlı bir doğruluk farkı gözlenmedi</strong>.`;
+  const uns = ['unstructured_20.onnx', 'unstructured_40.onnx', 'unstructured_60.onnx'].map(m => DATA.stats.summary.find(r => r.model === m));
+  const gi = p3('rpi4', S, 'gradcam_image'), gt = p3('rpi4', S, 'gradcam_text'), gb = p3('rpi4', B, 'gradcam_text');
+  const find = (title, body) => `<div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5"><h3 class="font-semibold text-base">${title}</h3><p class="mt-2 text-slate-600 dark:text-slate-300 num">${body}</p></div>`;
+  document.getElementById('keyFindings').innerHTML =
+    find('Budama en çok zayıf donanımda işe yarar', `Hızlanma Raspberry Pi 4'te <strong>${fmt(spd('rpi4'), 2)}×</strong>, masaüstü CPU'da <strong>${fmt(spd('desktop_cpu'), 2)}×</strong>, DGX Spark'ta <strong>${fmt(spd('dgxspark'), 2)}×</strong>, RTX 3080'de <strong>${fmt(spd('rtx3080'), 2)}×</strong>.`) +
+    find('Budama yöntemi belirleyicidir', `Yapısal olmayan budama modeli küçültmedi ve hızlandırmadı. CheXpert-5 AUROC farkı %20, %40 ve %60 oranlarında <strong>${uns.map(r => fmt(r.chexpert5_delta_vs_baseline, 3)).join(' / ')}</strong> oldu (p = ${uns.map(r => fmt(r.chexpert5_boot_p, 3)).join(' / ')}, düzeltilmemiş).`) +
+    find('Açıklanabilirlik uç cihazda çalışır', `Grad-CAM açıklamalı yanıt Raspberry Pi 4'te <strong>${fmt(gb.server_total_p50_ms / 1000, 2)} → ${fmt(gt.server_total_p50_ms / 1000, 2)} sn</strong>'ye indi. Isı haritası yerine bölge metni göndermek yanıtı <strong>%${fmt((1 - gt.response_bytes_mean / gi.response_bytes_mean) * 100, 0)}</strong> küçülttü (${fmt(gi.response_bytes_mean / 1000, 1)} → ${fmt(gt.response_bytes_mean / 1000, 1)} KB).`);
+  const ptx = s60pc('Pneumothorax');
+  document.getElementById('keyCaveat').innerHTML = `<strong>Sonuçları okurken:</strong> Pnömotoraks'ta AUROC ${fmt(DATA.per_class[B]['Pneumothorax'], 3)} → ${fmt(DATA.per_class[S]['Pneumothorax'], 3)} düzeyine geriledi (p = ${fmt(ptx.delong_p_vs_baseline, 3)}, yalnızca ${ptx.positives} pozitif örnek). Ayrı bir test kümesi yoktur; model seçimi ve değerlendirme aynı ${st.n_images} görüntüyle yapılmıştır. LLM rapor ölçümü yenilenmektedir, bu nedenle burada yer almaz.`;
   document.getElementById('kpis').innerHTML = cards.map(c => `
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
       <div class="text-3xl md:text-4xl font-extrabold tracking-tight text-sky-600 dark:text-sky-400 num">${c.big}</div>
@@ -735,7 +774,7 @@ function renderP1() {
   document.getElementById('unsSize').textContent = `${fmt(acc('unstructured_60.onnx').size_mb)} MB`;
   document.getElementById('unsNote').innerHTML = `${DEV_LABEL[d]}: temel model p50 <strong class="num">${fmt(b.p50_ms)} ms</strong>; yapısal olmayan %20 / %40 / %60 p50 <strong class="num">${u.map(x => fmt(x.p50_ms)).join(' / ')} ms</strong>.`;
   const spd = b.p50_ms / s60.p50_ms;
-  document.getElementById('s60Note').innerHTML = `Boyut <strong class="num">${fmt(acc('baseline_densenet121.onnx').size_mb)} → ${fmt(acc('structured_60.onnx').size_mb)} MB</strong>; ${DEV_LABEL[d]} üzerinde p50 <strong class="num">${fmt(b.p50_ms)} → ${fmt(s60.p50_ms)} ms</strong> (<strong class="num">${fmt(spd, 2)}×</strong> hızlanma), AUROC kaybı <strong class="num">${fmt(acc('structured_60.onnx').delta_auroc, 4)}</strong>.`;
+  document.getElementById('s60Note').innerHTML = `Boyut <strong class="num">${fmt(acc('baseline_densenet121.onnx').size_mb)} → ${fmt(acc('structured_60.onnx').size_mb)} MB</strong>; ${DEV_LABEL[d]} üzerinde p50 <strong class="num">${fmt(b.p50_ms)} → ${fmt(s60.p50_ms)} ms</strong> (<strong class="num">${fmt(spd, 2)}×</strong> hızlanma), 13 sınıf ortalama AUROC farkı <strong class="num">${fmt(acc('structured_60.onnx').delta_auroc, 4)}</strong>.`;
   const notes = {
     rpi4: `Bellek bant genişliği kısıtlı ARM CPU'da kazanç budama oranıyla neredeyse doğrusal ölçeklenir: S-20 ${fmt(s20.p50_ms)} ms, S-40 ${fmt(s40.p50_ms)} ms, S-60 ${fmt(s60.p50_ms)} ms.`,
     desktop_cpu: `Gözlem: masaüstü CPU'da S-20 (${fmt(s20.p50_ms)} ms) temel modelden (${fmt(b.p50_ms)} ms) yavaştır; düzensiz kanal sayıları vektörleştirilmiş çekirdeklerin verimini düşürebilir. Kazanç %40'tan itibaren belirginleşir.`,
@@ -771,7 +810,7 @@ function renderRam() {
        <p class="mt-2">CUDA yürütme sağlayıcısında host belleğini CUDA bağlamı, cuDNN/cuBLAS kütüphaneleri ve çalışma alanı tamponları belirler; ağırlıklar GPU belleğinde (DGX Spark'ta birleşik bellekte) tutulur. Bu nedenle GPU cihazlarında RAM sütunu model karşılaştırması için değil, oturumun host ayak izi olarak yorumlanmalıdır.</p>`
     : `<div class="font-bold">Bellek · ${DEV_LABEL[d]} (CPU)</div>
        <p class="mt-2">Tepe RAM, model boyutuyla birlikte düzenli azalır: temel <strong class="num">${fmt(b.process_ram_mb, 1)} MB</strong> → structured_60 <strong class="num">${fmt(s.process_ram_mb, 1)} MB</strong> (%${fmt((1 - s.process_ram_mb / b.process_ram_mb) * 100, 1)} azalma). Modelin ek belleği (Δ) ${fmt(b.model_ram_delta_mb, 1)} → ${fmt(s.model_ram_delta_mb, 1)} MB.</p>
-       <p class="mt-2">Yapısal olmayan modeller temel modelle aynı belleği kullanır (sıfırlar da saklanır).${d === 'rpi4' ? ' 2 GB RAM\'li Raspberry Pi 4\'te en büyük model bile fiziksel belleğin %' + fmt(Math.max(...rng) / 2048 * 100, 1) + '\'ini kullanır.' : ''}</p>`;
+       <p class="mt-2">Yapısal olmayan modeller temel modelle aynı belleği kullanır (sıfırlar da saklanır).${d === 'rpi4' ? ' 2 GB RAM\'li Raspberry Pi 4\'te en büyük model bile fiziksel belleğin yaklaşık %' + fmt(Math.max(...rng) / 2048 * 100, 1) + ' kadarını kullanır.' : ''}</p>`;
 }
 function renderStats() {
   const S = DATA.stats.summary, pv = p => (p === null || p === undefined) ? '—' : fmt(p, 3);
@@ -782,18 +821,21 @@ function renderStats() {
       <th class="py-2 pr-3 text-right">13 sınıf AUROC</th><th class="py-2 pr-3 text-right">Δ temel [%95 GA]</th><th class="py-2 pr-3 text-right">p</th><th class="py-2 pr-3 text-right">ECE (CheXpert-5)</th></tr></thead>
     <tbody>${S.map(r => `<tr class="border-b border-slate-100 dark:border-ink-800 ${r.model === 'structured_60.onnx' ? 'bg-sky-50/70 dark:bg-sky-900/10' : ''}">
       <td class="py-1.5 pr-3">${MODEL_LABEL[r.model] || esc(r.model)}</td>
-      <td class="py-1.5 pr-3 text-right">${fmt(r.chexpert5_auroc, 4)} [${fmt(r.chexpert5_ci_lo, 3)}–${fmt(r.chexpert5_ci_hi, 3)}]</td>
-      <td class="py-1.5 pr-3 text-right">${r.chexpert5_boot_p === null ? '—' : `${r.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(r.chexpert5_delta_vs_baseline, 4)} [${fmt(r.chexpert5_delta_ci_lo, 3)}–${fmt(r.chexpert5_delta_ci_hi, 3)}]`}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.chexpert5_auroc, 4)} [${fmt(r.chexpert5_ci_lo, 3)}; ${fmt(r.chexpert5_ci_hi, 3)}]</td>
+      <td class="py-1.5 pr-3 text-right">${r.chexpert5_boot_p === null ? '—' : `${r.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(r.chexpert5_delta_vs_baseline, 4)} [${fmt(r.chexpert5_delta_ci_lo, 3)}; ${fmt(r.chexpert5_delta_ci_hi, 3)}]`}</td>
       <td class="py-1.5 pr-3 text-right ${sig(r.chexpert5_boot_p) ? 'font-bold text-rose-600' : ''}">${pv(r.chexpert5_boot_p)}</td>
       <td class="py-1.5 pr-3 text-right">${fmt(r.mean13_auroc, 4)}</td>
-      <td class="py-1.5 pr-3 text-right">${r.mean13_boot_p === null ? '—' : `${r.mean13_delta_vs_baseline > 0 ? '+' : ''}${fmt(r.mean13_delta_vs_baseline, 4)} [${fmt(r.mean13_delta_ci_lo, 3)}–${fmt(r.mean13_delta_ci_hi, 3)}]`}</td>
+      <td class="py-1.5 pr-3 text-right">${r.mean13_boot_p === null ? '—' : `${r.mean13_delta_vs_baseline > 0 ? '+' : ''}${fmt(r.mean13_delta_vs_baseline, 4)} [${fmt(r.mean13_delta_ci_lo, 3)}; ${fmt(r.mean13_delta_ci_hi, 3)}]`}</td>
       <td class="py-1.5 pr-3 text-right ${sig(r.mean13_boot_p) ? 'font-bold text-rose-600' : ''}">${pv(r.mean13_boot_p)}</td>
       <td class="py-1.5 pr-3 text-right">${fmt(r.chexpert5_mean_ece, 4)}</td></tr>`).join('')}</tbody>`;
   const s60 = S.find(r => r.model === 'structured_60.onnx');
+  const unsS = S.filter(r => r.model.startsWith('unstructured')), nCmp = S.filter(r => r.chexpert5_boot_p !== null).length;
+  const bonf = unsS.filter(r => r.chexpert5_boot_p < 0.05 / nCmp);
   const sigCls = DATA.stats.per_class.filter(r => sig(r.delong_p_vs_baseline));
   const pcB = DATA.per_class['baseline_densenet121.onnx'];
   document.getElementById('statsNote').innerHTML = `
-    <p><strong>Ortalama düzeyde anlamlı kayıp yoktur:</strong> structured_60'ın CheXpert-5 farkı <strong class="num">${s60.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(s60.chexpert5_delta_vs_baseline, 4)}</strong> (p = ${fmt(s60.chexpert5_boot_p, 2)}), 13 sınıf ortalaması farkı <strong class="num">${fmt(s60.mean13_delta_vs_baseline, 4)}</strong> (%95 GA ${fmt(s60.mean13_delta_ci_lo, 3)}…${fmt(s60.mean13_delta_ci_hi, 3)}, p = ${fmt(s60.mean13_boot_p, 2)}); her iki güven aralığı da sıfırı içerir.</p>
+    <p><strong>Yapısal budamada ortalama düzeyde anlamlı fark gözlenmemiştir:</strong> structured_60'ın CheXpert-5 farkı <strong class="num">${s60.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(s60.chexpert5_delta_vs_baseline, 4)}</strong> (p = ${fmt(s60.chexpert5_boot_p, 2)}), 13 sınıf ortalaması farkı <strong class="num">${fmt(s60.mean13_delta_vs_baseline, 4)}</strong> (%95 GA [${fmt(s60.mean13_delta_ci_lo, 3)}; ${fmt(s60.mean13_delta_ci_hi, 3)}], p = ${fmt(s60.mean13_boot_p, 2)}); her iki güven aralığı da sıfırı içerir. Bu, modellerin eşdeğer olduğunun kanıtı değildir; yalnızca bu örneklemde fark gösterilememiştir.</p>
+    <p class="mt-2"><strong>Yapısal olmayan budamada CheXpert-5 AUROC'u üç oranda da düşmüştür:</strong> ${unsS.map(r => `${MODEL_LABEL[r.model].replace('Yapısal olmayan ', '')}: <span class="num">${fmt(r.chexpert5_delta_vs_baseline, 4)}</span> (p = ${fmt(r.chexpert5_boot_p, 3)})`).join('; ')}. Üstelik dosya boyutu ve gecikme değişmediği için bu kaybın karşılığında bir kazanç yoktur. p-değerleri çoklu karşılaştırma için düzeltilmemiştir; Bonferroni düzeltmesiyle (${nCmp} karşılaştırma, eşik ${fmt(0.05 / nCmp, 4)}) ${bonf.length ? `yalnızca ${bonf.map(r => MODEL_LABEL[r.model].replace('Yapısal olmayan ', '')).join(', ')} oranındaki düşüş anlamlı kalır` : 'hiçbiri anlamlı kalmaz'}. Yapısal ve yapısal olmayan modeller birbirleriyle doğrudan test edilmemiştir.</p>
     <p class="mt-2"><strong>Sınıf düzeyinde (DeLong, structured_60 vs temel):</strong> ${sigCls.length ? sigCls.map(r => `${esc(cn(r.class))} AUROC ${fmt(pcB[r.class], 4)} → ${fmt(r.auroc, 4)}, p = ${fmt(r.delong_p_vs_baseline, 4)} (${r.positives} pozitif${r.low_support ? ', az örnek' : ''})`).join('; ') : 'anlamlı fark yok'}. ${sigCls.some(r => r.class === 'Pneumothorax') ? 'Pnömotoraks düşüşü istatistiksel olarak anlamlıdır ancak yalnızca 8 pozitif örneğe dayanır; klinik kullanım öncesi sınıf bazlı kabul ölçütü gerekir.' : ''}</p>
     <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">%95 GA ve p: ${s60.n_boot} tekrarlı, hasta düzeyinde (${s60.n_patients} hasta, ${s60.n_images} görüntü) eşleştirilmiş bootstrap. DeLong p-değerleri görüntü düzeyindedir; pozitif sayısı 2'den az olan sınıflarda hesaplanmaz. Kaynak: results/stats/stats_summary.csv, results/stats/per_class.csv (<span class="font-mono">scripts/statistical_eval.py</span>).</p>`;
 }
@@ -865,11 +907,11 @@ function renderClassInsights() {
   const ptxDrop = MODELS.filter(m => m.startsWith('structured')).map(m => `${SHORT[m]} ${fmt(pc[m]['Pneumothorax'], 3)}`).join(', ');
   document.getElementById('classCallouts').innerHTML =
     card('border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-900/10', '🚨 Kritik sınıfta kayıp: Pnömotoraks',
-      `Acil müdahale gerektiren Pnömotoraks'ta AUROC temel modelde <strong class="num">${fmt(pc[B]['Pneumothorax'], 4)}</strong> iken structured_60'ta <strong class="num">${fmt(pc[S]['Pneumothorax'], 4)}</strong>'tür (${ptxDrop}). Ortalama AUROC kaybı (${fmt(acc(S).delta_auroc, 4)}) bu düşüşü gizler; klinik kullanım öncesi sınıf bazlı kabul ölçütü gerekir.`) +
-    card('border-emerald-300 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-900/10', '✅ CheXpert-5 sınıflarında kayıp yok',
-      `Literatürde standart kabul edilen 5 sınıfta (Atelektazi, Kardiyomegali, Konsolidasyon, Ödem, Plevral Efüzyon) structured_60 ortalama AUROC'u <strong class="num">${fmt(acc(S).chexpert5_mean_auroc, 4)}</strong>'tür; temel model <strong class="num">${fmt(acc(B).chexpert5_mean_auroc, 4)}</strong>. Model %83,7 küçülürken ana sınıflarda performansını korumuştur.`) +
+      `Acil müdahale gerektiren Pnömotoraks'ta AUROC temel modelde <strong class="num">${fmt(pc[B]['Pneumothorax'], 4)}</strong> iken structured_60'ta <strong class="num">${fmt(pc[S]['Pneumothorax'], 4)}</strong> düzeyindedir (${ptxDrop}). Ortalama AUROC'taki ${fmt(Math.abs(acc(S).delta_auroc), 4)} puanlık kayıp bu düşüşü gizler; klinik kullanım öncesi sınıf bazlı kabul ölçütü gerekir.`) +
+    card('border-emerald-300 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-900/10', '✅ CheXpert-5 ortalamasında anlamlı fark yok',
+      `Literatürde standart kabul edilen 5 sınıfta (Atelektazi, Kardiyomegali, Konsolidasyon, Ödem, Plevral Efüzyon) structured_60 ortalama AUROC'u <strong class="num">${fmt(acc(S).chexpert5_mean_auroc, 4)}</strong>, temel modelinki <strong class="num">${fmt(acc(B).chexpert5_mean_auroc, 4)}</strong> değerindedir. Model %${fmt((1 - acc(S).size_mb / acc(B).size_mb) * 100, 1)} küçülürken bu sınıfların ortalamasında anlamlı bir fark gözlenmemiştir (p = ${fmt(DATA.stats.summary.find(r => r.model === S).chexpert5_boot_p, 2)}).`) +
     card('border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15', '⚠️ Az örnekli sınıflar ortalamayı oynatır',
-      `Akciğer Lezyonu AUROC'u yedi model arasında <strong class="num">${fmt(llLo, 3)}–${fmt(llHi, 3)}</strong>, Diğer Plevral Bulgular <strong class="num">${fmt(poLo, 3)}–${fmt(poHi, 3)}</strong> aralığında değişir. Bu genişlik, doğrulama kümesinde bu sınıfların pozitif örneğinin çok az olduğunu düşündürür (pozitif sayısı bu panelde doğrulanmamıştır).`);
+      `Akciğer Lezyonu AUROC'u yedi model arasında <strong class="num">${fmt(llLo, 3)}–${fmt(llHi, 3)}</strong>, Diğer Plevral Bulgular <strong class="num">${fmt(poLo, 3)}–${fmt(poHi, 3)}</strong> aralığında değişir. Bunun nedeni, doğrulama kümesinde bu sınıfların pozitif örneğinin çok az olmasıdır: Akciğer Lezyonu ${s60pc('Lung Lesion').positives}, Diğer Plevral Bulgular ${s60pc('Pleural Other').positives}.`);
   const rows = MODELS.map(m => ({ m, all: meanAuc(m), ex: meanAuc(m, LOW_SUPPORT) }));
   const rank = (k) => { const s = rows.slice().sort((a, b) => b[k] - a[k]); return m => s.findIndex(r => r.m === m) + 1; };
   const rAll = rank('all'), rEx = rank('ex');
@@ -906,7 +948,7 @@ function renderPareto() {
   const front = pareto(pts);
   const xs = pts.map(p => p.x), lo = Math.min(...xs), hi = Math.max(...xs), useLog = hi / lo > 3, pad = (hi - lo) * 0.08;
   const fastest = pts.reduce((a, b) => (b.x < a.x ? b : a));
-  document.getElementById('parNote').innerHTML = `Bu donanımda en düşük gecikmeli model: <strong>${MODEL_LABEL[fastest.m]}</strong> (${fmt(fastest.x)} ms). Ortalama AUROC, az örnekli sınıflara çok duyarlı olduğundan (bkz. Faz 1 duyarlılık analizi) sınır üzerindeki küçük AUROC farkları kesin bir üstünlük olarak yorumlanmamalıdır. Yapısal %60 en küçük modeldir (${fmt(acc('structured_60.onnx').size_mb)} MB) ve CheXpert-5 AUROC'unu korur.`;
+  document.getElementById('parNote').innerHTML = `Bu donanımda en düşük gecikmeli model: <strong>${MODEL_LABEL[fastest.m]}</strong> (${fmt(fastest.x)} ms). Ortalama AUROC, az örnekli sınıflara çok duyarlı olduğundan (bkz. Faz 1 duyarlılık analizi) sınır üzerindeki küçük AUROC farkları kesin bir üstünlük olarak yorumlanmamalıdır. Yapısal %60 en küçük modeldir (${fmt(acc('structured_60.onnx').size_mb)} MB) ve CheXpert-5 AUROC'unda temel modelden anlamlı bir farkı gözlenmemiştir.`;
   document.getElementById('parDevName').textContent = DEV_LABEL[d];
   document.getElementById('parList').innerHTML = front.map(p => `<li class="flex justify-between gap-2"><span><span class="swatch mr-2" style="background:${css(FAM_VAR[family(p.m)])}"></span>${MODEL_LABEL[p.m]}</span><span class="num text-slate-500 dark:text-slate-400">${fmt(p.x)} ms · ${fmt(p.y, 4)}</span></li>`).join('');
   const fams = ['baseline', 'structured', 'unstructured'];
@@ -967,8 +1009,8 @@ function renderP2() {
   const share = (dev, m) => { const r = rows.find(x => x.device === dev && x.model === m); return r ? r.io_preprocess_mean_ms / (r.io_preprocess_mean_ms + r.inference_mean_ms + r.postprocess_mean_ms) * 100 : null; };
   const dg = rows.find(x => x.device === 'dgxspark' && x.model === 'structured_60.onnx'), rp = rows.find(x => x.device === 'rpi4' && x.model === 'baseline_densenet121.onnx');
   document.getElementById('p2Insight').innerHTML = `<strong>Bulgu:</strong> Hızlı GPU'larda çıkarım küçüldükçe G/Ç + ön işleme E2E sürenin önemli bir parçası hâline gelir.
-    DGX Spark structured_60'ta ön işleme <strong class="num">${fmt(dg.io_preprocess_mean_ms)} ms</strong> ile E2E'nin <strong class="num">%${fmt(share('dgxspark', 'structured_60.onnx'), 1)}</strong>'idir;
-    RTX 3080 structured_60'ta <strong class="num">%${fmt(share('rtx3080', 'structured_60.onnx'), 1)}</strong>.
+    DGX Spark structured_60'ta ön işleme <strong class="num">${fmt(dg.io_preprocess_mean_ms)} ms</strong> sürer ve E2E süresinin <strong class="num">%${fmt(share('dgxspark', 'structured_60.onnx'), 1)}</strong> kadarını oluşturur;
+    bu pay RTX 3080 structured_60'ta <strong class="num">%${fmt(share('rtx3080', 'structured_60.onnx'), 1)}</strong>,
     Raspberry Pi 4 temel modelde ise yalnızca <strong class="num">%${fmt(share('rpi4', 'baseline_densenet121.onnx'), 1)}</strong> (${fmt(rp.io_preprocess_mean_ms)} / ${fmt(rp.single_e2e_mean_ms)} ms).
     Bu nedenle GPU sunucularında bir sonraki optimizasyon hedefi model değil, JPEG çözme ve yeniden boyutlandırma adımıdır.
     ${rows.filter(r => r.io_preprocess_mean_ms > 1.3 * r.details_io_p50_ms).map(r => `<div class="mt-2 pt-2 border-t border-sky-200 dark:border-sky-800/60">⚠️ <strong>Aykırı değer — ${DEV_LABEL[r.device]} · ${MODEL_LABEL[r.model]}:</strong> ${r.details_n} görüntünün ${r.details_io_gt15_count}'ünde ön işleme 15 ms'yi aşmıştır (en yüksek <strong class="num">${fmt(r.details_io_max_ms)} ms</strong>). Ön işleme ortalaması ${fmt(r.io_preprocess_mean_ms)} ms, medyanı ${fmt(r.details_io_p50_ms)} ms; E2E ortalaması ${fmt(r.single_e2e_mean_ms)} ms, p50'si ${fmt(r.single_e2e_p50_ms)} ms. Grafik ortalamalara dayandığından bu satırdaki G/Ç payı olduğundan yüksek görünür. Kaynak: results/${r.source.replace('summary', 'details')}</div>`).join('')}`;
@@ -1000,7 +1042,7 @@ function renderP3Static() {
     kpi(`${core.length} × ${core[0].num_requests}`, 'Çekirdek senaryo × istek', `3 donanım × 6 senaryo · toplam ${sum.toLocaleString('tr-TR')} istek`, `Hatalı istek: ${fails} · frontal/lateral: ${fr}`) +
     kpi(`${fmt(pl('rpi4', 'baseline_densenet121.onnx').server_total_p50_ms / pl('rpi4', 'structured_60.onnx').server_total_p50_ms, 2)}×`, 'Raspberry Pi 4 sunucu hızlanması', `Standart senaryo, p50: ${fmt(pl('rpi4', 'baseline_densenet121.onnx').server_total_p50_ms)} → ${fmt(pl('rpi4', 'structured_60.onnx').server_total_p50_ms)} ms`, 'temel model → structured_60') +
     kpi(`${fmt(rbi.gradcam_mean_ms / rsi.gradcam_mean_ms, 2)}×`, 'Eşleşmiş Grad-CAM hızlanması (RPi 4)', `Grad-CAM ort. ${fmt(rbi.gradcam_mean_ms)} → ${fmt(rsi.gradcam_mean_ms)} ms · sunucu p50 ${fmt(rbi.server_total_p50_ms)} → ${fmt(rsi.server_total_p50_ms)} ms (${fmt(rbi.server_total_p50_ms / rsi.server_total_p50_ms, 2)}×)`, `Görüntü modu · metin modunda ${fmt(rb.gradcam_mean_ms)} → ${fmt(rs.gradcam_mean_ms)} ms · ağırlık: ${esc(rsi.gradcam_checkpoint)}`) +
-    kpi(`${llm.num_requests - llm.failed_requests}/${llm.num_requests}`, 'Çevrimdışı klinik rapor (DGX Spark)', `qwen3.5:9b · istemci E2E p50 ${fmt(llm.client_e2e_p50_ms / 1000, 1)} s`, `LLM hatası: ${llm.llm_failures} · Grad-CAM metin ${fmt(llm.gradcam_mean_ms)} ms · ONNX p50 ${fmt(llm.inference_p50_ms)} ms`);
+    kpi('Tekrarlanacak', 'Çevrimdışı klinik rapor (DGX Spark)', `qwen3.5:9b · v2 ölçümünde ${llm.num_requests} isteğin rapor metni boş kaldı (2500 token sınırı)`, `Geçerli kalan adımlar: Grad-CAM metin ${fmt(llm.gradcam_mean_ms)} ms · ONNX p50 ${fmt(llm.inference_p50_ms)} ms`);
   const B = 'baseline_densenet121.onnx', S = 'structured_60.onnx';
   const cell = (b, s) => `<td class="py-1.5 pr-3 text-right">${fmt(b)} → ${fmt(s)}</td><td class="py-1.5 pr-3 text-right font-semibold">${fmt(b / s, 2)}×</td>`;
   document.getElementById('p3Summary').innerHTML = `
@@ -1065,24 +1107,15 @@ function renderP3() {
     <div class="font-bold">🧠 Çevrimdışı klinik rapor füzyonu (DGX Spark · qwen3.5:9b)</div>
     <table class="mt-3 w-full text-sm num">
       <tbody>
-        <tr><td class="py-1 text-slate-500 dark:text-slate-400">Başarılı istek / LLM hatası</td><td class="text-right font-semibold">${llm.num_requests - llm.failed_requests}/${llm.num_requests} · ${llm.llm_failures}</td></tr>
-        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">İstemci E2E p50 / p95</td><td class="text-right font-semibold">${fmt(llm.client_e2e_p50_ms / 1000, 2)} / ${fmt(llm.client_e2e_p95_ms / 1000, 2)} s</td></tr>
-        <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· LLM üretimi (ort.)</td><td class="text-right">${fmt(llm.llm_mean_ms / 1000, 2)} s</td></tr>
+        <tr><td class="py-1 text-slate-500 dark:text-slate-400">Tamamlanan HTTP isteği / dolu rapor</td><td class="text-right font-semibold">${llm.num_requests - llm.failed_requests}/${llm.num_requests} · 0</td></tr>
         <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· Grad-CAM metin (ort.) · ${esc(llm.gradcam_checkpoint)}</td><td class="text-right">${fmt(llm.gradcam_mean_ms)} ms</td></tr>
         <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· ONNX çıkarım p50</td><td class="text-right">${fmt(llm.inference_p50_ms)} ms</td></tr>
         <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">· Ağ p50</td><td class="text-right">${fmt(llm.network_p50_ms)} ms</td></tr>
         <tr class="border-t border-slate-100 dark:border-ink-800"><td class="py-1 text-slate-500 dark:text-slate-400">Örnek vaka raporları (3 vaka, önceki istem)</td><td class="text-right">${full.map(x => fmt(x / 1000, 1)).join(' / ')} s</td></tr>
       </tbody>
     </table>
-    <div class="mt-3">
-      <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">İstek süresinin dağılımı</div>
-      <div class="flex h-3 rounded overflow-hidden" role="img" aria-label="LLM süresi payı">
-        <div style="width:${(llm.llm_mean_ms / llm.client_e2e_mean_ms * 100).toFixed(2)}%;background:var(--s3)"></div>
-        <div style="width:${Math.max(0.6, (llm.client_e2e_mean_ms - llm.llm_mean_ms) / llm.client_e2e_mean_ms * 100).toFixed(2)}%;background:var(--s1);margin-left:2px"></div>
-      </div>
-      <div class="mt-1 text-xs text-slate-500 dark:text-slate-400 num"><span class="swatch" style="background:var(--s3)"></span> LLM %${fmt(llm.llm_mean_ms / llm.client_e2e_mean_ms * 100, 2)} · <span class="swatch" style="background:var(--s1)"></span> ONNX + Grad-CAM + ağ %${fmt((llm.client_e2e_mean_ms - llm.llm_mean_ms) / llm.client_e2e_mean_ms * 100, 2)}</div>
-    </div>
-    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">${llm.frontal_count} frontal / ${llm.lateral_count} lateral görüntü. Rapor üretimi görüntü sınıflandırmadan yaklaşık dört büyüklük mertebesi yavaştır; LLM adımı isteğe bağlıdır (<span class="font-mono">generate_report=true</span>) ve <span class="font-mono">/predict</span> içinde senkron çalışır. Asenkron kuyruk gelecek çalışma adayıdır. Kaynak: results/${llm.source}</p>`;
+    <p class="mt-3 text-xs rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-2.5"><strong>Bu ölçüm LLM performansı olarak geçerli değildir.</strong> Yanıt boyutları, rapor metinlerinin boş olduğunu gösteriyor: 2500 token sınırı modelin düşünme aşamasında doldu, API ise boş metni başarılı saydı. Bu nedenle LLM süresi gösterilmiyor. API düzeltildi (<span class="font-mono">LLM_MAX_TOKENS</span>, varsayılan 8000; boş veya yarım rapor artık hata sayılır) ve ölçüm yeni etiketle tekrarlanacak. Grad-CAM ve ONNX süreleri bu hatadan etkilenmez.</p>
+    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">${llm.frontal_count} frontal / ${llm.lateral_count} lateral görüntü. LLM adımı isteğe bağlıdır (<span class="font-mono">generate_report=true</span>) ve <span class="font-mono">/predict</span> içinde senkron çalışır. Asenkron kuyruk gelecek çalışma adayıdır. Kaynak: results/${llm.source}</p>`;
   // tablo
   const all = DATA.phase3.slice().sort((a, b) => P3_DEVICES.indexOf(a.device) - P3_DEVICES.indexOf(b.device) || SCEN_ORDER.indexOf(a.scenario) - SCEN_ORDER.indexOf(b.scenario) || MODELS.indexOf(a.model) - MODELS.indexOf(b.model));
   document.getElementById('p3Table').innerHTML = `
@@ -1122,7 +1155,7 @@ function renderValidation() {
       ${[['IoU (CAM ≥ 0,6)', `${fmt(C.iou_mean, 3)}`, `medyan ${fmt(C.iou_median, 3)}`], ['Spearman (7×7)', `${fmt(C.spearman_mean, 3)}`, `medyan ${fmt(C.spearman_median, 3)}`], ['Zon metni aynı', `%${fmt(C.zone_match_pct, 1)}`, 'birebir eşleşme'], ['En olası patoloji aynı', `%${fmt(C.top_class_match_pct, 1)}`, 'No Finding hariç']].map(([k, v, s]) => `<div class="rounded-lg bg-slate-50 dark:bg-ink-950 border border-slate-200 dark:border-ink-800 p-2"><div class="text-[11px] text-slate-500 dark:text-slate-400">${k}</div><div class="text-lg font-bold">${v}</div><div class="text-[11px] text-slate-500 dark:text-slate-400">${s}</div></div>`).join('')}
     </div>
     <div class="chart-box mt-3 h-36"><canvas id="chCamIou" role="img" aria-label="Grad-CAM IoU dağılımı"></canvas></div>
-    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Yorum: Isı haritaları genel yönelimde benzerdir (medyan Spearman ${fmt(C.spearman_median, 2)}), ancak yüksek aktivasyon alanının yeri her görüntüde korunmaz. Zon metni görüntülerin yalnızca %${fmt(C.zone_match_pct, 1)}'inde birebir aynıdır. Budama, modelin <em>nereye baktığını</em> kısmen değiştirir. Bu nedenle API, Grad-CAM'i sunulan modelin eşleşmiş ağırlığıyla hesaplar. Kaynak: results/${esc(C.source)}</p>`;
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Yorum: Isı haritaları genel yönelimde benzerdir (medyan Spearman ${fmt(C.spearman_median, 2)}), ancak yüksek aktivasyon alanının yeri her görüntüde korunmaz. Zon metninin birebir eşleşme oranı yalnızca %${fmt(C.zone_match_pct, 1)} düzeyindedir. Budama, modelin <em>nereye baktığını</em> kısmen değiştirir. Bu nedenle API, Grad-CAM'i sunulan modelin eşleşmiş ağırlığıyla hesaplar. Kaynak: results/${esc(C.source)}</p>`;
   mk('chCamIou', {
     type: 'bar',
     data: { labels: C.iou_hist.map((_, i) => `${fmt(i / 10, 1)}–${fmt((i + 1) / 10, 1)}`), datasets: [{ label: 'Görüntü sayısı', data: C.iou_hist, backgroundColor: css('--s1'), ...barStyle }] },
@@ -1132,10 +1165,10 @@ function renderValidation() {
   // 3) İstatistik özeti
   const s60 = DATA.stats.summary.find(r => r.model === 'structured_60.onnx');
   const ptx = DATA.stats.per_class.find(r => r.class === 'Pneumothorax');
-  document.getElementById('vStats').innerHTML = vHead('İstatistiksel anlamlılık (bootstrap + DeLong)', 'scripts/statistical_eval.py', badge(true, 'ortalamada anlamlı kayıp yok')) + `
+  document.getElementById('vStats').innerHTML = vHead('İstatistiksel anlamlılık (bootstrap + DeLong)', 'scripts/statistical_eval.py', badge(true, 'structured_60: ortalamada anlamlı fark yok')) + `
     <ul class="mt-3 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc pl-5">
-      <li>CheXpert-5 AUROC farkı (structured_60 − temel): <strong class="num">${s60.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(s60.chexpert5_delta_vs_baseline, 4)}</strong>, %95 GA ${fmt(s60.chexpert5_delta_ci_lo, 3)}…${fmt(s60.chexpert5_delta_ci_hi, 3)}, p = ${fmt(s60.chexpert5_boot_p, 2)}</li>
-      <li>13 sınıf ortalaması farkı: <strong class="num">${fmt(s60.mean13_delta_vs_baseline, 4)}</strong>, %95 GA ${fmt(s60.mean13_delta_ci_lo, 3)}…${fmt(s60.mean13_delta_ci_hi, 3)}, p = ${fmt(s60.mean13_boot_p, 2)}</li>
+      <li>CheXpert-5 AUROC farkı (structured_60 − temel): <strong class="num">${s60.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(s60.chexpert5_delta_vs_baseline, 4)}</strong>, %95 GA [${fmt(s60.chexpert5_delta_ci_lo, 3)}; ${fmt(s60.chexpert5_delta_ci_hi, 3)}], p = ${fmt(s60.chexpert5_boot_p, 2)}</li>
+      <li>13 sınıf ortalaması farkı: <strong class="num">${fmt(s60.mean13_delta_vs_baseline, 4)}</strong>, %95 GA [${fmt(s60.mean13_delta_ci_lo, 3)}; ${fmt(s60.mean13_delta_ci_hi, 3)}], p = ${fmt(s60.mean13_boot_p, 2)}</li>
       <li>Sınıf düzeyinde istisna: Pnömotoraks DeLong p = <strong class="num">${fmt(ptx.delong_p_vs_baseline, 4)}</strong> (${ptx.positives} pozitif; anlamlı düşüş)</li>
       <li>Kalibrasyon (CheXpert-5 ort. ECE): ${fmt(s60.chexpert5_mean_ece, 4)}</li>
     </ul>
@@ -1149,7 +1182,7 @@ function renderValidation() {
       <li><strong>Sayılar:</strong> rapordaki her sayı LLM'e verilen girdide (olasılık, eşik, Grad-CAM kapsamı) bulunmalı</li>
       <li><strong>Sınıflar:</strong> yalnızca verilen bulgu listesindeki patolojilerden söz edilmeli</li>
     </ul>
-    <p class="mt-3 text-xs rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-2.5">Güncel istemle (<span class="font-mono">src/clinical_prompt.py</span>) üretilmiş rapor metinleri henüz kaydedilmedi. DGX Spark üzerindeki v2 LLM benchmark'ı yalnızca gecikme ve başarı durumunu kaydetmiştir (30/30, 0 LLM hatası). Kural denetimi sonuçları, güncel istemle DGX Spark'ta üretilecek raporlar üzerinde çalıştırıldıktan sonra burada yayımlanacaktır. Vaka inceleyicideki üç örnek rapor istemin önceki sürümüyle üretildiğinden bu kurallarla değerlendirilmemiştir.</p>`;
+    <p class="mt-3 text-xs rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-2.5">DGX Spark üzerindeki v2 LLM benchmark'ında rapor metinleri boş kaldı (2500 token sınırı), bu yüzden denetlenecek rapor yoktu. Hata düzeltildi. Kural denetimi sonuçları, 30 görüntülük ölçüm tekrarlandıktan sonra burada yayımlanacaktır. Vaka inceleyicideki üç örnek rapor istemin önceki sürümüyle üretildiğinden bu kurallarla değerlendirilmemiştir.</p>`;
 }
 
 /* ======================= 6. VAKALAR ======================= */
