@@ -4,6 +4,24 @@ from typing import Optional
 # Eşik üstü bulgu yoksa LLM'e verilecek en yüksek olasılıklı eşik altı bulgu sayısı
 FALLBACK_TOP_K = 3
 
+# LLM'in terimleri kendisi çevirip yanlış yazmaması için istemde İngilizce adla birlikte verilir
+TURKISH_CLASS_NAMES = {
+    "No Finding": "Bulgu Yok",
+    "Enlarged Cardiomediastinum": "Genişlemiş Kardiyomediastinum",
+    "Cardiomegaly": "Kardiyomegali",
+    "Lung Opacity": "Akciğer Opasitesi",
+    "Lung Lesion": "Akciğer Lezyonu",
+    "Edema": "Ödem",
+    "Consolidation": "Konsolidasyon",
+    "Pneumonia": "Pnömoni",
+    "Atelectasis": "Atelektazi",
+    "Pneumothorax": "Pnömotoraks",
+    "Pleural Effusion": "Plevral Efüzyon",
+    "Pleural Other": "Diğer Plevral Bulgular",
+    "Fracture": "Kırık",
+    "Support Devices": "Destek Cihazları",
+}
+
 CLOSING_SENTENCE = "Bu değerlendirme, yapay zeka destekli bir ön değerlendirme olup uzman hekim tarafından doğrulanmalıdır."
 LLM_SYSTEM_MESSAGE = (
     "Resmi Türkçe radyoloji dilinde, yalnızca verilen verilere dayanan tek paragraflık "
@@ -16,6 +34,12 @@ def select_provided_findings(detected_findings: list[dict], top_findings: list[d
     if detected_findings:
         return detected_findings, True
     return top_findings[:FALLBACK_TOP_K], False
+
+
+def display_name(class_name: str) -> str:
+    """'Atelectasis' -> 'Atelectasis (Atelektazi)'; bilinmeyen ad olduğu gibi döner."""
+    turkish = TURKISH_CLASS_NAMES.get(class_name)
+    return f"{class_name} ({turkish})" if turkish else class_name
 
 
 def build_clinical_prompt(
@@ -34,9 +58,10 @@ def build_clinical_prompt(
         status_label = "eşik üstü"
         list_header = f"Sana Optimal-F1 eşik değerini aşan {n} bulgu verilmiştir."
         task = (
-            ("Görev: Bu bulguların birbiriyle klinik ilişkisini sentezle" if n > 1
-             else "Görev: Bu bulguyu klinik açıdan değerlendir")
-            + (" ve Grad-CAM odak bölgesiyle anatomik uyumunu değerlendir." if has_region else ".")
+            ("Görev: Modelin işaret ettiği bu bulguları olasılıklarıyla birlikte özetle" if n > 1
+             else "Görev: Modelin işaret ettiği bu bulguyu olasılığıyla birlikte özetle")
+            + (", Grad-CAM odak bölgesini modelin dikkat alanı olarak belirt" if has_region else "")
+            + " ve klinik ve radyolojik korelasyon gerektiğini ifade et."
         )
     else:
         status_label = "eşik altı"
@@ -54,7 +79,7 @@ def build_clinical_prompt(
         return f"eşik: {item['threshold']}{note}"
 
     findings_text = "\n".join(
-        f"{i}. {item['class']} (olasılık: %{item['percentage']}, {_threshold_text(item)}, {status_label})"
+        f"{i}. {display_name(item['class'])} (olasılık: %{item['percentage']}, {_threshold_text(item)}, {status_label})"
         for i, item in enumerate(provided, start=1)
     )
 
@@ -66,7 +91,7 @@ def build_clinical_prompt(
         findings_text,
     ]
     if has_region:
-        lines += ["", f"Odak Bölgesi (Grad-CAM, {gradcam_context['disease']}): {gradcam_context['region']}"]
+        lines += ["", f"Odak Bölgesi (Grad-CAM, {display_name(gradcam_context['disease'])}): {gradcam_context['region']}"]
     lines += ["", task, ""]
 
     rules = [
@@ -76,13 +101,22 @@ def build_clinical_prompt(
         "varlığını ifade eder ve patoloji olarak yorumlanmamalıdır.",
         "Bulgu Yok (No Finding) patoloji yokluğunu ifade eder.",
         "Verilen listede olmayan hiçbir bulgu, semptom, tedavi önerisi, sayı veya sayısal değer uydurma.",
+        "Hastalık mekanizması, olası neden veya fizyolojik açıklama yazma.",
+        "Bulgu adlarını parantez içinde verilen Türkçe karşılıklarıyla, harfi harfine yaz.",
     ]
     if case_a:
         rules.append(f"{n} dışında hiçbir bulgu sayısı veya sıralama belirtme.")
-    if not has_region:
+    if has_region:
+        rules.append(
+            "Grad-CAM yalnızca modelin odaklandığı bölgeyi gösterir; bir bulguyu doğruladığını, kanıtladığını veya "
+            "bulgunun o bölgede yer aldığını yazma."
+        )
+    else:
         rules.append("Odak bölgesi bilgisi verilmemiştir; anatomik konum tahmin etme.")
     rules += [
-        "Kesin tanı koyma.",
+        "Kesin tanı koyma."
+        + (" Bulgular için \"tespit edilmiştir\", \"saptanmıştır\" veya \"mevcuttur\" yazma; \"model, ... "
+           "olasılığına işaret etmektedir\" gibi olasılık bildiren ifadeler kullan." if case_a else ""),
         f"Paragrafın son cümlesi tam olarak şu olmalıdır: \"{CLOSING_SENTENCE}\"",
     ]
     lines.append("KURALLAR:")

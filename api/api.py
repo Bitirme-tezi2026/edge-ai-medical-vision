@@ -59,6 +59,8 @@ LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "llama3.1:8b")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "120"))
 LLM_SEED = int(os.getenv("LLM_SEED", "42"))
+# Düşünen modellerde (ör. qwen3.5) düşünme token'ları da bu sınıra dahildir; düşük değer boş rapora yol açar.
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "8000"))
 ORT_INTRA_OP_THREADS = int(os.getenv("ORT_INTRA_OP_THREADS", "0"))  # 0 = ONNX Runtime varsayılanı
 MAX_UPLOAD_MB = float(os.getenv("MAX_UPLOAD_MB", "15"))
 MAX_UPLOAD_BYTES = int(MAX_UPLOAD_MB * 1024 * 1024)
@@ -108,7 +110,7 @@ def generate_clinical_summary(
         ],
         "temperature": 0.2,
         "seed": LLM_SEED,
-        "max_tokens": 2500,
+        "max_tokens": LLM_MAX_TOKENS,
     }).encode("utf-8")
 
     headers = {"Content-Type": "application/json"}
@@ -121,7 +123,13 @@ def generate_clinical_summary(
         with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_S) as resp:
             body = json.loads(resp.read().decode("utf-8"))
         llm_ms = (time.perf_counter() - t0) * 1000.0
-        content = body["choices"][0]["message"]["content"].strip()
+        choice = body["choices"][0]
+        content = (choice["message"].get("content") or "").strip()
+        # Boş veya token sınırında kesilmiş metin geçerli rapor değildir
+        if choice.get("finish_reason") == "length":
+            raise ValueError(f"LLM yanıtı token sınırında kesildi (LLM_MAX_TOKENS={LLM_MAX_TOKENS})")
+        if not content:
+            raise ValueError("LLM boş rapor döndürdü")
         return {"status": "ok", "model": LLM_MODEL_NAME, "latency_ms": round(llm_ms, 2), "summary": content}
     except Exception as exc:
         llm_ms = (time.perf_counter() - t0) * 1000.0

@@ -1,5 +1,6 @@
 import argparse
 import csv
+import json
 import os
 import re
 import time
@@ -84,7 +85,24 @@ def _llm_status(data: dict, generate_report: bool) -> str:
     if not generate_report:
         return ""
     report = data.get("clinical_report")
-    return str(report.get("status", "missing")) if isinstance(report, dict) else "missing"
+    if not isinstance(report, dict):
+        return "missing"
+    status = str(report.get("status", "missing"))
+    # Eski sunucular boş metne de "ok" diyordu; boş rapor başarı sayılmaz
+    return "empty" if status == "ok" and _llm_chars(data) == 0 else status
+
+
+def _llm_chars(data: dict) -> int:
+    """LLM rapor metninin karakter sayısı (rapor yoksa 0)."""
+    report = data.get("clinical_report")
+    return len((report.get("summary") or "").strip()) if isinstance(report, dict) else 0
+
+
+def ensure_new_outputs(paths: list[str]) -> None:
+    """Kaydedilmiş tez sonuçlarının üzerine yazılmasını önler."""
+    existing = [p for p in paths if p and os.path.exists(p)]
+    if existing:
+        raise FileExistsError(f"Sonuç dosyası zaten var, üzerine yazılmaz: {', '.join(existing)}. Yeni bir --tag / dosya adı verin.")
 
 
 def run_e2e_benchmark(
@@ -98,7 +116,12 @@ def run_e2e_benchmark(
     gradcam_format: str = "image",
     timeout_s: float = 60.0,
     remote_thermal: bool = False,
+    save_responses: str = "",
 ):
+    detail_csv = os.path.join("results", f"e2e_details_{tag}.csv")
+    summary_csv = os.path.join("results", f"e2e_summary_{tag}.csv")
+    ensure_new_outputs([detail_csv, summary_csv, save_responses])
+
     resolved_root = resolve_data_root(data_root)
     valid_csv = os.path.join(resolved_root, "valid.csv")
     if not os.path.exists(valid_csv):
@@ -218,6 +241,7 @@ def run_e2e_benchmark(
                     "image_path": rel_path,
                     "view": view,
                     "response_bytes": None,
+                    "llm_chars": None,
                 })
                 continue
 
@@ -252,7 +276,15 @@ def run_e2e_benchmark(
                 "image_path": rel_path,
                 "view": view,
                 "response_bytes": response_bytes,
+                "llm_chars": _llm_chars(data) if generate_report else None,
             })
+
+            if save_responses:
+                # Süre ölçümü bittikten sonra, satır satır yazılır: test yarıda kalırsa kayıtlar korunur
+                os.makedirs(os.path.dirname(save_responses) or ".", exist_ok=True)
+                saved = {k: v for k, v in data.items() if k != "gradcam_image"}
+                with open(save_responses, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"image": rel_path, "result": saved}, ensure_ascii=False) + "\n")
     except KeyboardInterrupt:
         print(f"\nKullanıcı tarafından durduruldu; {len(records)} kayıt yazılıyor.")
 
@@ -260,7 +292,6 @@ def run_e2e_benchmark(
         raise RuntimeError("Hiç ölçüm kaydı alınamadı.")
 
     os.makedirs("results", exist_ok=True)
-    detail_csv = os.path.join("results", f"e2e_details_{tag}.csv")
     with open(detail_csv, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(records[0].keys()))
         writer.writeheader()
@@ -319,7 +350,6 @@ def run_e2e_benchmark(
         "gradcam_checkpoint": cam_checkpoint if include_gradcam else "",
     }
 
-    summary_csv = os.path.join("results", f"e2e_summary_{tag}.csv")
     with open(summary_csv, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(summary_row.keys()))
         writer.writeheader()
@@ -355,7 +385,11 @@ if __name__ == "__main__":
                         help="Per-request HTTP timeout in seconds (use ~180 with --report)")
     parser.add_argument("--remote-thermal", action="store_true",
                         help="Wait for server-side (/thermal) cooldown instead of the local CPU (remote RPi server)")
+    parser.add_argument("--save-responses", default="",
+                        help="Save /predict responses (without the heatmap) as .jsonl for scripts/validate_llm_reports.py")
     args = parser.parse_args()
+    if args.save_responses and not args.save_responses.endswith(".jsonl"):
+        parser.error("--save-responses dosyası .jsonl uzantılı olmalıdır.")
 
     run_e2e_benchmark(
         api_url=args.url,
@@ -368,4 +402,5 @@ if __name__ == "__main__":
         gradcam_format=args.gradcam_format,
         timeout_s=args.timeout,
         remote_thermal=args.remote_thermal,
+        save_responses=args.save_responses,
     )

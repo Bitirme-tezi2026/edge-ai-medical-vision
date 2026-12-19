@@ -10,6 +10,7 @@ Her rapor için denetlenen kurallar:
   numbers     : rapordaki her sayı LLM'e verilen girdide (olasılık %, eşik, bulgu sayısı N, Grad-CAM kapsamı) var
   classes     : rapor yalnızca verilen bulgu listesindeki (ve Grad-CAM sınıfındaki) patolojilerden söz ediyor
                 (Support Devices / No Finding kurallarda geçtiği için listede yoksa yalnızca uyarı)
+Ayrıca kesinlik bildiren ifadeler ("tespit edilmiştir", "doğrulamaktadır" vb.) uyarı olarak listelenir; geçmeyi etkilemez.
 
 Kullanım:
   python scripts/validate_llm_reports.py results/dgxspark_sample_clinical_reports.json [--output rapor.csv] [--strict]
@@ -30,7 +31,7 @@ from src.clinical_prompt import CLOSING_SENTENCE, select_provided_findings  # no
 CLASS_PATTERNS = {
     "Enlarged Cardiomediastinum": ["enlarged cardiomediastinum", "kardiyomediast", "kardiomediast"],
     "Cardiomegaly": ["cardiomegaly", "kardiyomegali", "kardiomegali"],
-    "Lung Opacity": ["lung opacity", "opasite"],
+    "Lung Opacity": ["lung opacity", "opasite", "opakite"],
     "Lung Lesion": ["lung lesion", "lezyon"],
     "Edema": ["edema", "ödem"],
     "Consolidation": ["consolidation", "konsolidasyon"],
@@ -44,8 +45,13 @@ CLASS_PATTERNS = {
     "No Finding": ["no finding", "bulgu yok"],
 }
 WARN_ONLY_CLASSES = {"Support Devices", "No Finding"}
+# Kesinlik bildiren ifadeler: yalnızca uyarı üretir, geçme ölçütünü değiştirmez (olumsuz biçimler eşleşmez)
+CERTAINTY_RE = re.compile(
+    r"tespit edil(?:miştir|mektedir)|sapta(?:nmıştır|nmaktadır)|mevcuttur|doğrula(?:maktadır|mıştır|r\b)|kanıtla(?:maktadır|r\b)"
+)
 
 NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
+F1_NAME_RE = re.compile(r"\bF1\b")  # istemde geçen "Optimal-F1" metrik adı; içindeki 1 sayısal değer değildir
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9\"“(])")
 MARKDOWN_RE = re.compile(r"(^\s*([-*•]|\d+[.)])\s+)|(^\s*#)|(\*\*)|(__)|(`)", re.MULTILINE)
 
@@ -117,13 +123,16 @@ def check_report(result: dict) -> dict:
     format_ok = not MARKDOWN_RE.search(summary) and not re.search(r"\n\s*\n", summary)
 
     allowed = allowed_numbers(provided, region)
-    bad_numbers = sorted({tok for tok in NUMBER_RE.findall(summary) if not number_is_allowed(tok, allowed)})
+    number_text = F1_NAME_RE.sub(" ", summary)
+    bad_numbers = sorted({tok for tok in NUMBER_RE.findall(number_text) if not number_is_allowed(tok, allowed)})
 
     low = tr_lower(summary)
     mentioned = {cls for cls, pats in CLASS_PATTERNS.items() if any(p in low for p in pats)}
     outside = mentioned - allowed_classes
     bad_classes = sorted(outside - WARN_ONLY_CLASSES)
     warn_classes = sorted(outside & WARN_ONLY_CLASSES)
+    warnings = [f"listede olmayan sınıf anıldı: {c}" for c in warn_classes]
+    warnings += [f"kesinlik ifadesi: {w}" for w in sorted(set(CERTAINTY_RE.findall(low)))]
 
     checks = {
         "sentences_ok": 3 <= len(sentences) <= 4,
@@ -138,7 +147,7 @@ def check_report(result: dict) -> dict:
         **checks,
         "hallucinated_numbers": " ".join(bad_numbers),
         "hallucinated_classes": "; ".join(bad_classes),
-        "warnings": "; ".join(f"listede olmayan sınıf anıldı: {c}" for c in warn_classes),
+        "warnings": "; ".join(warnings),
         "pass": all(checks.values()),
     }
 
@@ -149,6 +158,8 @@ def main():
     parser.add_argument("--output", default="", help="Rapor bazlı sonuç CSV (isteğe bağlı)")
     parser.add_argument("--strict", action="store_true", help="Herhangi bir rapor başarısızsa çıkış kodu 1")
     args = parser.parse_args()
+    if args.output and Path(args.output).exists():
+        parser.error(f"Çıktı dosyası zaten var, üzerine yazılmaz: {args.output}")
 
     rows = []
     for path in args.inputs:

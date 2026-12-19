@@ -56,10 +56,15 @@ lateral, 0 failed requests in all 18 core scenarios)
 | Grad-CAM mean, baseline → matched s60 | 61.98 → 64.54 | 22.26 → 23.03 | 2411.07 → 944.12 (2.54×, text) |
 | Response size, image → text (s60) | 60.3 → 2.4 KB | 60.3 → 2.4 KB | 60.3 → 2.4 KB (−96%) |
 
-Grad-CAM for `structured_60` uses the matched PyTorch twin `structured_60_full.pth`. The offline clinical-report
-scenario on DGX Spark (`qwen3.5:9b` with the text bridge) ran 30/30 requests with 0 LLM failures: client p50 64.6 s,
-Grad-CAM text 26.19 ms, ONNX inference p50 3.14 ms. On the Raspberry Pi 4 all 14 thermal log entries show
+Grad-CAM for `structured_60` uses the matched PyTorch twin `structured_60_full.pth`. On the Raspberry Pi 4 all 14 thermal log entries show
 `throttled=0x0` (max 74.0 °C, `results/rpi4_thermal_log.txt`).
+
+**The v2 clinical-report run is not valid as an LLM result.** `dgxspark_e2e_v2_llm_text_structured60` (DGX Spark,
+`qwen3.5:9b`, 30 requests) completed over HTTP, but its response sizes show that the report texts were empty: each response
+is only about 98 bytes larger than the same request without a report. The 2500-token limit also covers the model's reasoning
+tokens, and the API still returned `status: "ok"`. Do not cite its "0 LLM failures" or its 64.6 s p50 as report
+generation. The API now uses `LLM_MAX_TOKENS` (default 8000) and reports empty or truncated text as `unavailable`. The run
+will be repeated under a v3 tag. The classifier and Grad-CAM scenarios are not affected.
 
 ## Pipeline
 
@@ -179,16 +184,19 @@ ONNX_MODEL_PATH=weights/structured_60.onnx uvicorn api.api:app --host 0.0.0.0 --
 python benchmark_e2e.py --url http://127.0.0.1:8000 --tag local_rtx3080_v2_gradcam_text_structured60 \
        --gradcam --gradcam-format text
 python benchmark_e2e.py --url http://<pi-ip>:8000 --remote-thermal --tag rpi4_e2e_v2_remote_structured60
-LLM_MODEL_NAME=qwen3.5:9b LLM_TIMEOUT_S=150 uvicorn api.api:app --port 8000 &
-python benchmark_e2e.py --url http://127.0.0.1:8000 --report --timeout 180 --tag dgxspark_e2e_v2_llm_structured60
-python scripts/validate_llm_reports.py <saved /predict responses>.json --strict
+LLM_MODEL_NAME=qwen3.5:9b LLM_TIMEOUT_S=300 uvicorn api.api:app --port 8000 &
+python benchmark_e2e.py --url http://127.0.0.1:8000 --gradcam --gradcam-format text --report --timeout 360 \
+       --warmup 10 --max-images 30 --tag dgxspark_e2e_v3_llm_text_structured60 \
+       --save-responses results/dgxspark_llm_responses_v3.jsonl
+python scripts/validate_llm_reports.py results/dgxspark_llm_responses_v3.jsonl \
+       --output results/llm_report_validation_dgxspark_v3.csv
 
 # --- Dashboard (CI rebuilds, verifies and deploys it on every push to main) ---
 python docs/build.py && python docs/verify.py
 ```
 
 Benchmark tags **must** start with `rpi4`, `desktop_cpu`, `local_rtx3080`, `rtx3080` or `dgxspark`, otherwise
-`docs/build.py` fails.
+`docs/build.py` fails. `benchmark_e2e.py` and `validate_llm_reports.py --output` refuse to overwrite existing result files.
 
 ### API configuration (environment variables)
 
@@ -200,6 +208,7 @@ Benchmark tags **must** start with `rpi4`, `desktop_cpu`, `local_rtx3080`, `rtx3
 | `GRADCAM_MODE` / `GRADCAM_CHECKPOINT_PATH` | `matched` / – | Grad-CAM uses the PyTorch twin of the served ONNX model (`structured_60` → `structured_60_full.pth`), falling back to baseline. |
 | `LLM_API_URL`, `LLM_MODEL_NAME`, `LLM_API_KEY` | Ollama, `llama3.1:8b`, – | OpenAI-compatible chat endpoint. |
 | `LLM_TIMEOUT_S`, `LLM_SEED` | `120`, `42` | LLM timeout and sampling seed (temperature 0.2). |
+| `LLM_MAX_TOKENS` | `8000` | Output token limit, including reasoning tokens. Empty or truncated reports return `status: "unavailable"`. |
 | `ORT_INTRA_OP_THREADS` | `0` (ORT default) | ONNX Runtime intra-op threads, reported by `/health`. |
 | `MAX_UPLOAD_MB` | `15` | Upload size limit (HTTP 413 above it). |
 
