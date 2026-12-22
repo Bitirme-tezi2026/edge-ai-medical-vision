@@ -1,0 +1,419 @@
+{
+ "form": "5e40f3a3",
+ "anahtar": [
+  {
+   "kod": "R01",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64561/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R02",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64548/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R03",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64545/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R04",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64545/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R05",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64541/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R06",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64561/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R07",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64553/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R08",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64548/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R09",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64552/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R10",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64546/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R11",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64553/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R12",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64557/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R13",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64560/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R14",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64561/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R15",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64553/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R16",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64562/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R17",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64550/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R18",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64550/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R19",
+   "bolum": 1,
+   "grup": "A_eski",
+   "image": "valid/patient64562/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R20",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64560/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R21",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64541/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R22",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64545/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R23",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64546/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R24",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64562/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R25",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64548/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R26",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64562/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R27",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64552/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R28",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64546/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R29",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64557/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R30",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64555/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R31",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64549/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R32",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64552/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R33",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64555/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R34",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64550/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R35",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64541/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R36",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64555/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R37",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64560/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R38",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64543/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R39",
+   "bolum": 1,
+   "grup": "C",
+   "image": "valid/patient64549/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R40",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64557/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R41",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64543/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R42",
+   "bolum": 1,
+   "grup": "B",
+   "image": "valid/patient64549/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R43",
+   "bolum": 1,
+   "grup": "A",
+   "image": "valid/patient64543/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R44",
+   "bolum": 2,
+   "grup": "C",
+   "image": "valid/patient64544/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R45",
+   "bolum": 2,
+   "grup": "C",
+   "image": "valid/patient64559/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R46",
+   "bolum": 2,
+   "grup": "A",
+   "image": "valid/patient64547/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R47",
+   "bolum": 2,
+   "grup": "B",
+   "image": "valid/patient64554/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R48",
+   "bolum": 2,
+   "grup": "A",
+   "image": "valid/patient64558/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R49",
+   "bolum": 2,
+   "grup": "B",
+   "image": "valid/patient64556/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R50",
+   "bolum": 2,
+   "grup": "C",
+   "image": "valid/patient64556/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R51",
+   "bolum": 2,
+   "grup": "C",
+   "image": "valid/patient64542/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R52",
+   "bolum": 2,
+   "grup": "B",
+   "image": "valid/patient64558/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R53",
+   "bolum": 2,
+   "grup": "A",
+   "image": "valid/patient64551/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R54",
+   "bolum": 2,
+   "grup": "A",
+   "image": "valid/patient64556/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R55",
+   "bolum": 2,
+   "grup": "C",
+   "image": "valid/patient64547/study1/view2_frontal.jpg"
+  },
+  {
+   "kod": "R56",
+   "bolum": 2,
+   "grup": "B",
+   "image": "valid/patient64551/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R57",
+   "bolum": 2,
+   "grup": "A",
+   "image": "valid/patient64544/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R58",
+   "bolum": 2,
+   "grup": "B",
+   "image": "valid/patient64547/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R59",
+   "bolum": 2,
+   "grup": "C",
+   "image": "valid/patient64554/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R60",
+   "bolum": 2,
+   "grup": "B",
+   "image": "valid/patient64547/study1/view2_frontal.jpg"
+  },
+  {
+   "kod": "R61",
+   "bolum": 2,
+   "grup": "A",
+   "image": "valid/patient64559/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R62",
+   "bolum": 2,
+   "grup": "C",
+   "image": "valid/patient64558/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R63",
+   "bolum": 2,
+   "grup": "A",
+   "image": "valid/patient64547/study1/view2_frontal.jpg"
+  },
+  {
+   "kod": "R64",
+   "bolum": 2,
+   "grup": "A",
+   "image": "valid/patient64542/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R65",
+   "bolum": 2,
+   "grup": "C",
+   "image": "valid/patient64551/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R66",
+   "bolum": 2,
+   "grup": "A",
+   "image": "valid/patient64554/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R67",
+   "bolum": 2,
+   "grup": "B",
+   "image": "valid/patient64559/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R68",
+   "bolum": 2,
+   "grup": "B",
+   "image": "valid/patient64542/study1/view1_frontal.jpg"
+  },
+  {
+   "kod": "R69",
+   "bolum": 2,
+   "grup": "B",
+   "image": "valid/patient64544/study1/view1_frontal.jpg"
+  }
+ ]
+}

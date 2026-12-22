@@ -76,7 +76,8 @@ On all three devices the client ran on the same machine as the server (the Raspb
   running the API was idle during report generation, so the LLM most likely ran on another unit. The latency reflects shared use,
   not dedicated hardware.
 - **Rule checks cover format and faithfulness to the input, not clinical correctness.** A manual read (not by a physician) found
-  errors they miss: 4 of the 14 reports with a finding and a zone text place the finding inside the Grad-CAM region. In
+  errors they miss: 5 of the 14 reports with a finding and a zone text place the finding inside the Grad-CAM region (4 of 14 with the
+  regenerated `patient64562` report; counted with the fixed criteria of the experiment below). In
   `patient64562` the region belonged to Support Devices but was attributed to Pneumothorax, because the API then computed Grad-CAM for
   the class with the highest raw probability, not for the finding above its threshold (2 of 17 images with findings).
 - **Fixed after this run.** Without `target_disease`, Grad-CAM now targets the most probable finding above its threshold, and falls
@@ -87,6 +88,24 @@ On all three devices the client ran on the same machine as the server (the Raspb
 - **The reports inherit the classifier's errors.** The LLM never sees the X-ray. See the error analysis below.
 - **Do not cite the older LLM run.** The reports of `dgxspark_e2e_v2_llm_text_structured60` were empty: its 2500-token limit was used up
   by reasoning tokens. The API now uses `LLM_MAX_TOKENS` (default 8000) and reports empty or truncated text as `unavailable`.
+
+**Does the zone text reduce unsupported locations in the reports? No reduction was observed.** Protocol fixed before generation:
+[`docs/llm_metin_koprusu_protokolu.md`](docs/llm_metin_koprusu_protokolu.md). Same 14 frontal images with findings, same LLM and settings.
+Number of reports that assign a finding to an anatomical place:
+
+| Count | A: zone text | B: no zone text, location guessing forbidden | C: no zone text, no location rule | A vs C, exact McNemar p |
+|---|---|---|---|---|
+| **Agreed decisions (main result)** | **4 / 14** | **0 / 14** | **0 / 14** | 0.125 |
+| Researcher's first count | 7 / 14 | 0 / 14 | 0 / 14 | 0.016 |
+| AI assistant's first count | 4 / 14 | 0 / 14 | 0 / 14 | 0.125 |
+
+- Without the zone text the LLM invented no locations, even when nothing forbade it. With it, the LLM sometimes reported the region the
+  model looked at as the place of the finding, although the prompt forbids this.
+- **Preliminary.** The sample is small, significance depends on the rater, and A and C also differ in the rules tied to the zone text.
+- The second rater was an AI assistant (Claude), which also proposed how to settle the 23 differing decisions (of 276). Clinical
+  correctness was not assessed.
+- One group C report (`patient64547` view1, no findings, not part of the main analysis) hit the 8000-token limit in all three attempts.
+- Untested suggestion: show the zone text next to the report instead of giving it to the LLM.
 
 **Where do missed findings and false alarms come from?** (`results/error_analysis.csv`, model findings vs. dataset labels, "No
 Finding" excluded, each model at its own in-sample Optimal-F1 thresholds)
@@ -129,7 +148,7 @@ can use that string directly (`/predict?include_gradcam=true&gradcam_format=text
 
 `gradcam_format` only changes what the **client** receives. The heatmap image is for the clinician and is never sent to the LLM; in
 both modes the LLM gets the findings and the zone text. All LLM reports were generated in text mode, so there is no image-vs-text
-comparison of report quality, and the effect of the zone text on hallucinations has not been measured.
+comparison of report quality. In a small controlled experiment the zone text did not reduce unsupported locations (see Results, Phase 3 v3).
 
 ## Repository layout
 
@@ -293,8 +312,8 @@ Endpoints:
      with v2 rows.
 8. **Determinism.** `train.py` and `src/optimize.py` seed Python, NumPy and PyTorch (`SEED`, default 42). The committed
    checkpoints predate this, so they come from a single unseeded run.
-9. **Not measured.** Clinical correctness of the reports (no physician review), latency over a real network, concurrent users, the
-   effect of the zone text on LLM errors, performance on data from another hospital, and day-to-day variation of the Phase 3 runs.
+9. **Not measured.** Clinical correctness of the reports (no physician review), latency over a real network, concurrent users,
+   performance on data from another hospital, and day-to-day variation of the Phase 3 runs.
 
 ## Hardware and software environment
 

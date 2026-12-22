@@ -2,7 +2,7 @@
 
 Usage (repo root):  python docs/build.py   then   python docs/verify.py
 """
-import csv, glob, json, os, re, sys
+import csv, glob, json, math, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(HERE)
@@ -179,6 +179,37 @@ for r in read(os.path.join(RES, "error_analysis.csv")):
     if r["class"] == "Enlarged Cardiomediastinum":
         e["fn_ecm"] = r["fn"]
 data["errors"] = err
+
+
+def bridge_summary():
+    """Metin köprüsü deneyi: grup başına hatalı rapor sayısı ve eşleştirilmiş kesin McNemar p değerleri."""
+    folder = os.path.join(RES, "llm_bridge_sayim")
+    with open(os.path.join(folder, "ANAHTAR_sayim_bitmeden_acma.json"), encoding="utf-8") as fh:
+        key = json.load(fh)["anahtar"]
+
+    def mcnemar(b, c):
+        return min(1.0, 2 * sum(math.comb(b + c, i) for i in range(min(b, c) + 1)) / 2 ** (b + c))
+
+    out = {}
+    for rater, name in (("agreed", "ortak_kararlar"), ("researcher", "sayim_sonucu"), ("assistant", "claude_isaretleri_sayim_bitmeden_acma")):
+        with open(os.path.join(folder, name + ".csv"), newline="", encoding="utf-8-sig") as fh:
+            marks = {r["kod"]: r for r in csv.DictReader(fh, delimiter=";")}
+        for part, old in (("main", False), ("main_old64562", True), ("extra", False)):
+            codes = {g: {k["image"]: k["kod"] for k in key if k["bolum"] == (2 if part == "extra" else 1) and k["grup"] == g} for g in "ABC"}
+            if old:
+                codes["A"].update({k["image"]: k["kod"] for k in key if k["grup"] == "A_eski"})
+            res = {"n": {g: len(codes[g]) for g in "ABC"}}
+            for q in ("H1", "H2", "H3", "H4"):
+                hit = {g: {img: marks[c][q] == "1" for img, c in codes[g].items()} for g in "ABC"}
+                res[q] = {g: sum(hit[g].values()) for g in "ABC"}
+                for x, y in ("AC", "AB", "BC"):
+                    both = [i for i in hit[x] if i in hit[y]]
+                    res[q]["p_" + x + y] = round(mcnemar(sum(hit[x][i] and not hit[y][i] for i in both), sum(hit[y][i] and not hit[x][i] for i in both)), 4)
+            out.setdefault(rater, {})[part] = res
+    return out
+
+
+data["bridge"] = bridge_summary()
 
 blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 with open(TPL, encoding="utf-8") as fh:

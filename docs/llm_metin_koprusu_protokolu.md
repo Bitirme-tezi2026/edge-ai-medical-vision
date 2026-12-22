@@ -86,3 +86,50 @@ Sınır durumları:
 2. CRIMSON, 2026, arXiv ön baskısı: 2603.06183
 3. Saporta ve ark., 2022, *Nature Machine Intelligence*: Benchmarking saliency methods for chest X-ray interpretation. doi:10.1038/s42256-022-00536-x
 4. Arun ve ark., 2021, *Radiology: Artificial Intelligence*: Assessing the Trustworthiness of Saliency Maps for Localizing Abnormalities in Medical Imaging. doi:10.1148/ryai.2021200267
+
+---
+
+# Ek: uygulama notları ve sonuç (23 Aralık 2026)
+
+Yukarıdaki protokol metni değiştirilmedi.
+
+## Uygulama notları
+
+- **Üretim:** 46 rapordan 45'i üretildi. `patient64547` view1 C raporu üç denemede de 8000 token sınırında kesildi. Üç deneme sınırı
+  ilk hatadan sonra konuldu. Bu görüntü ek bölümdedir; ana analiz eksiksizdir. Bütün denemeler çıktı dosyasındadır.
+- **Sayıcılar:** Bir araştırmacı ve bir yapay zekâ asistanı (Claude). Asistan A raporlarının bir kısmını önceden görmüştü.
+  İkisi de sayımı grup anahtarına bakmadan yaptı.
+- **Bağımsızlık sınırı:** Sayım sırasında araştırmacı iki soru sordu. Asistan H1 kuralını örneklerle açıkladı ve eşik değerlerinin LLM'e
+  verildiğini bildirdi. Formda eşik değerleri ve istem kuralları görünmüyordu.
+- **Farklı kararlar:** 276 kararın 253'ünde uyum vardı (ana bölümde H1 için Cohen kappa 0,55). 23 fark için asistan öneri hazırladı,
+  araştırmacı hepsini kabul etti. 22 öneri asistanın, 1 öneri araştırmacının ilk işaretiyle aynıydı. Bu yüzden ilk sayımların sonuçları da verilir.
+
+## Sonuç: H1, ana analiz (14 görüntü)
+
+| Sayım | A | B | C | A-C p | A-B p |
+|---|---|---|---|---|---|
+| **Ortak karar** | 4/14 | 0/14 | 0/14 | 0,125 | 0,125 |
+| Araştırmacının ilk sayımı | 7/14 | 0/14 | 0/14 | 0,016 | 0,016 |
+| Asistanın ilk sayımı | 4/14 | 0/14 | 0/14 | 0,125 | 0,125 |
+| Ortak karar, `patient64562` eski raporuyla | 5/14 | 0/14 | 0/14 | 0,063 | 0,063 |
+
+p değerleri iki yönlü kesin McNemar testindendir ve çoklu karşılaştırma için düzeltilmemiştir.
+
+## İkincil ölçütler (ortak karar)
+
+| Ölçüt | Ana bölüm A / B / C | Ek bölüm A / B / C |
+|---|---|---|
+| H1 | 4/14, 0/14, 0/14 | 0/9, 0/9, 0/8 |
+| H2 | 0/14, 0/14, 0/14 | 0/9, 1/9, 0/8 |
+| H3 | 0/14, 0/14, 1/14 | 1/9, 4/9, 1/8 |
+| H4 | 1/14, 0/14, 1/14 | 0/9, 1/9, 2/8 |
+
+H2-H4 için hiçbir karşılaştırmada p < 0,05 değildir.
+
+## Yorum
+
+Önceden yazılan tablodaki "A'da C'den çok" ve "B, A'dan az" satırları gözlendi. Bölge metninin konum hatasını azalttığına dair bulgu yoktur;
+hatalar yalnızca bölge metni verilen raporlarda görüldü. Yön bütün sayımlarda aynıdır, ama ortak kararda fark istatistiksel olarak anlamlı
+değildir ve anlamlılık sayıcıya bağlıdır. Sonuç ön bulgudur. Bölgeyi LLM'e vermek yerine raporun yanında ayrı göstermek denenebilir; bu sınanmadı.
+
+Dosyalar: `results/llm_bridge_reports_bc.jsonl` ve `results/llm_bridge_sayim/` (form, anahtar, iki ilk sayım, ortak kararlar).

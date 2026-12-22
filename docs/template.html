@@ -473,6 +473,7 @@
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vStats"></div>
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vLlm"></div>
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 lg:col-span-2 scroll-mt-28" id="vErr"></div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 lg:col-span-2 scroll-mt-28" id="vBridge"></div>
   </div>
 </section>
 
@@ -701,7 +702,7 @@ function renderStep() {
      <ul class="mt-2 list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-300">
        <li>İstem <code class="font-mono">src/clinical_prompt.py</code> ile kurulur: eşiği aşan <em>tüm</em> bulgular; hiçbiri aşmıyorsa en yüksek olasılıklı 3 sınıf “eşik altı” olarak verilir. Grad-CAM zon metni ve kalibre edilmemiş sınıf notu aynı istemde yer alır; istek OpenAI uyumlu yerel uç noktaya (Ollama) gönderilir.</li>
        <li>Çıktı: 3–4 cümlelik tek paragraf Türkçe klinik değerlendirme; sabit bir hekim doğrulaması cümlesiyle biter (<code class="font-mono">scripts/validate_llm_reports.py</code> ile kural denetimi).</li>
-       <li>LLM bölgeyi “görmez”, ölçülmüş konumu metin olarak alır. Amaç, modelin anatomik konum uydurması (uzamsal halüsinasyon) riskini azaltmaktır; bu etki henüz nicel olarak ölçülmemiştir.</li>
+       <li>LLM bölgeyi “görmez”, ölçülmüş konumu metin olarak alır. Amaç, anatomik konum uydurma riskini azaltmaktı; küçük bir karşılaştırma deneyinde <a class="underline" href="#vBridge">böyle bir azalma gözlenmedi</a>.</li>
        <li>LLM ulaşılamazsa API çökmez, <code class="font-mono">status: "unavailable"</code> döner. Model okuldaki DGX Spark kümesinde çalışır; veri kurum dışına çıkmaz.</li>
      </ul>`
   ];
@@ -731,7 +732,7 @@ function renderBridge() {
         <li>Isı haritası sunucuda kalır; yanıtta yalnızca zon metni döner (<span class="font-mono text-xs">gradcam_image: null</span>), örnek: <span class="font-mono text-xs">“${esc(DATA.cases[0].result.gradcam_region)}”</span></li>
         <li>Ölçülen ortalama yanıt boyutu: <strong class="num">${pairs.map(p => kb(p.txt.response_bytes_mean)).join(' / ')} KB</strong>; kodlama süresi <strong class="num">0 ms</strong>.</li>
         <li>Ağ yükünde <strong class="num">%${fmt(saving, 1)}</strong> tasarruf (~${fmt(ratio, 1)}× daha küçük yanıt).</li>
-        <li>LLM konumu tahmin etmez, ölçülmüş konumu metin olarak alır. Amaç uzamsal halüsinasyon riskini azaltmaktır (nicel olarak ölçülmedi). LLM raporları yalnızca bu modda üretildi.</li>
+        <li>LLM konumu tahmin etmez, ölçülmüş konumu metin olarak alır. Bunun konum hatalarını azaltması bekleniyordu, <a class="underline" href="#vBridge">deneyde azalma gözlenmedi</a>. API üzerinden LLM raporları yalnızca bu modda üretildi.</li>
       </ul>
     </div>`;
   // Aktif sekmenin sütunları vurgulanır, pasif modun sütunları soluklaştırılır (tüm sütunlar görünür kalır)
@@ -1222,20 +1223,35 @@ function renderValidation() {
     <tbody>${PH.map(([t, s, a, c, d, n]) => `<tr class="border-b border-slate-100 dark:border-ink-800"><th scope="row" class="py-2 pr-2 text-left font-normal"><div class="font-medium">${t}</div><div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">${s}</div></th>${[a, c, d].map((v, i) => `<td class="${phCell}">${v ? yes : no}${i === 2 && n ? `<div class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">${n}</div>` : ''}</td>`).join('')}</tr>`).join('')}</tbody>
     <tfoot>${[['baseline_densenet121.onnx', 'temel model'], ['structured_60.onnx', 'structured_60']].map(([m, l]) => `<tr class="bg-sky-50 dark:bg-sky-900/15"><th scope="row" class="py-2 px-2 text-left font-normal"><div class="font-medium">Raspberry Pi 4 süresi</div><div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">${l}, p50</div></th>${[r1(m), r2(m), r3(m)].map(v => `<td class="${phCell} font-bold num">${fmt(v, 0)} ms</td>`).join('')}</tr>`).join('')}</tfoot>`;
   document.getElementById('phaseNote').innerHTML = `Faz 3 süresi, Grad-CAM ve LLM kapalıyken istemcide ölçülen toplam süredir (standart senaryo). Grad-CAM metin senaryosunda aynı cihazda structured_60 için <strong class="num">${fmt(p3('rpi4', 'structured_60.onnx', 'gradcam_text').client_e2e_p50_ms, 0)} ms</strong> ölçüldü. Fazlar farklı günlerde ölçüldü; adım payları için sütunlar birbirinden çıkarılmamalıdır. Temel modelde Faz 2'nin Faz 1'den kısa görünmesi bu ölçüm farkından gelir: Faz 1'in Faz 2'ye yakın tarihli ilk ölçümü 360 ms idi, tabloda sonradan yenilenen ölçüm yer alır. Faz 1 ayrıca doğruluğu (AUROC, F1) ve bellek kullanımını, Faz 3 yanıt boyutunu da ölçer.`;
+  // Metin köprüsü deneyi (docs/llm_metin_koprusu_protokolu.md)
+  const BR = DATA.bridge.agreed.main, brOld = DATA.bridge.agreed.main_old64562;
+  const brRow = (name, e, strong) => `<tr class="border-b border-slate-100 dark:border-ink-800 ${strong ? 'font-bold' : ''}"><th scope="row" class="py-1.5 pr-2 text-left ${strong ? '' : 'font-normal'}">${name}</th>${['A', 'B', 'C'].map(g => `<td class="py-1.5 px-1 text-center whitespace-nowrap">${e.H1[g]}/${e.n[g]}</td>`).join('')}<td class="py-1.5 pl-1 text-right">${fmt(e.H1.p_AC, 3)}</td></tr>`;
+  document.getElementById('vBridge').innerHTML = vHead('Bölge metni, raporlardaki konum hatasını azaltıyor mu?', 'scripts/llm_bridge_experiment.py', badge(false, 'azalma gözlenmedi · ön bulgu')) + `
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Eşik üstü bulgusu olan aynı ${BR.n.A} frontal görüntü için üç tür rapor karşılaştırıldı. Tablo, <strong>bulguyu belirli bir anatomik yere yerleştiren</strong> rapor sayısını verir. Ölçütler, B ve C raporları üretilmeden önce sabitlendi.</p>
+    <table class="mt-3 w-full text-xs sm:text-sm num"><thead><tr class="border-b border-slate-300 dark:border-ink-800 align-bottom"><th scope="col" class="py-1.5 pr-2 text-left">Sayım</th>${[['A', 'bölge metni var'], ['B', 'metin yok, konum yasak'], ['C', 'metin yok, yasak yok']].map(([g, t]) => `<th scope="col" class="py-1.5 px-1 text-center w-[18%]">${g}<div class="text-[11px] font-normal text-slate-500 dark:text-slate-400">${t}</div></th>`).join('')}<th scope="col" class="py-1.5 pl-1 text-right">A–C p</th></tr></thead>
+    <tbody>${brRow('Ortak karar (asıl sonuç)', BR, true)}${brRow('Araştırmacının ilk sayımı', DATA.bridge.researcher.main)}${brRow('Yapay zekâ asistanının ilk sayımı', DATA.bridge.assistant.main)}</tbody></table>
+    <p class="mt-3 text-sm text-slate-600 dark:text-slate-300"><strong>Sonuç:</strong> LLM, bölge metni verilmediğinde hiç konum yazmadı. Metin verildiğinde ise modelin odaklandığı bölgeyi, istemdeki yasağa rağmen, bazen bulgunun yeri gibi sundu. Bölgeyi LLM'e vermek yerine raporun yanında ayrı göstermek denenebilir; bu seçenek sınanmadı.</p>
+    <div class="mt-3 text-xs rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-2.5"><strong>Neden yalnızca ön bulgu?</strong>
+      <ul class="mt-1 list-disc pl-5 space-y-1">
+        <li>Örneklem küçüktür. Ortak kararda fark istatistiksel olarak anlamlı değildir; anlamlılık sayımı kimin yaptığına göre değişir.</li>
+        <li>A ile C arasında bölge metninin yanında ona bağlı kurallar da farklıdır; etki yalnızca metne bağlanamaz.</li>
+        <li>İkinci sayıcı bir yapay zekâ asistanıdır (Claude). 276 kararın 23'ünde fark vardı; çözüm önerilerini de asistan hazırladı, araştırmacı onayladı.</li>
+        <li>Bulgusu olmayan 9 görüntüde bu hata hiçbir grupta görülmedi. Bu bölümdeki bir C raporu üç denemede de token sınırında kesildi.</li>
+      </ul></div>
+    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">p: iki yönlü kesin McNemar testi, düzeltilmemiş. A grubunda 64562'nin düzeltilmiş raporu kullanıldı; eski raporla A ${brOld.H1.A}/${brOld.n.A} (p = ${fmt(brOld.H1.p_AC, 3)}). Klinik doğruluk değerlendirilmedi. Kaynak: results/llm_bridge_reports_bc.jsonl, results/llm_bridge_sayim/ · <a class="underline" href="https://github.com/Bitirme-tezi2026/edge-ai-medical-vision/blob/main/docs/llm_metin_koprusu_protokolu.md">protokol ve bütün ölçütler</a></p>`;
   // Sınırlılıklar bölümü
   const limCard = (title, items) => `<div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5"><h3 class="font-semibold text-base">${title}</h3><ul class="mt-2 space-y-2 list-disc pl-5 text-slate-600 dark:text-slate-300">${items.map(([h, t]) => `<li><strong>${h}</strong> ${t}</li>`).join('')}</ul></div>`;
   document.getElementById('limits').innerHTML =
     limCard('Modelin ve raporların gözlenen kusurları', [
       ['Kaçırılan bulgular ve yanlış alarmlar:', `structured_60, ${eA[SM].images} görüntüde etiketli ${eA[SM].tp + eA[SM].fn} bulgunun ${eA[SM].fn} tanesini kaçırdı ve ${eA[SM].fp} yanlış alarm verdi. Temel modelde bu sayılar ${eA[BM].fn} ve ${eA[BM].fp}. Ayrıntı: <a class="underline" href="#vErr">Hatalar nereden geliyor?</a>`],
       ['Hatalar rapora taşınır:', 'LLM röntgeni görmez; modelin kaçırdığı bulgu raporda da yer almaz, yanlış alarm rapora girer.'],
-      ['Bulgu yeri hatalı kurulabilir:', `Bulgusu ve bölge metni olan ${DATA.llm.with_findings_and_zone} raporun 4 tanesinde bulgu, Grad-CAM bölgesinde yer alıyormuş gibi yazıldı. Grad-CAM modelin baktığı yeri gösterir, hastalığın yerini kanıtlamaz.`],
+      ['Bulgu yeri hatalı kurulabilir:', `Bölge metni verilen ${BR.n.A} bulgulu raporun ${BR.H1.A} tanesinde bulgu o bölgede yer alıyormuş gibi yazıldı; metin verilmeyen raporlarda bu hata görülmedi. Grad-CAM modelin baktığı yeri gösterir, hastalığın yerini kanıtlamaz. Ayrıntı: <a class="underline" href="#vBridge">metin köprüsü deneyi</a>`],
       ['Rapor süresi uzun:', `Paylaşımlı kümede rapor başına medyan ${fmt(DATA.llm.p50_ms / 1000, 0)} sn.`]
     ]) +
     limCard('Bu çalışmada ölçülmeyenler', [
       ['Klinik doğruluk:', 'Raporlar bir hekim tarafından değerlendirilmedi; otomatik denetim yalnızca biçimi ve girdiye bağlılığı ölçer.'],
       ['Gerçek ağ:', 'İstemci ve sunucu aynı cihazdaydı; hastane ağı veya Wi-Fi gecikmesi ölçülmedi.'],
       ['Eş zamanlı kullanım:', 'İstekler sırayla gönderildi; aynı anda birden çok kullanıcının etkisi bilinmiyor.'],
-      ['Metin köprüsünün rapora etkisi:', 'Bölge metninin LLM hatalarını azaltıp azaltmadığı karşılaştırmalı olarak sınanmadı.'],
       ['Genellenebilirlik:', `Ayrı bir test kümesi veya başka bir hastanenin verisi kullanılmadı. LLM ölçümü tek model, tek istem ve doğrulama listesinin ilk ${DATA.llm.n} görüntüsüyle yapıldı.`],
       ['Ölçümler arası değişkenlik:', 'Panelde her Faz 3 senaryosu tek ölçüm turuyla temsil edilir; günler arası değişim raporlanmadı.']
     ]);
@@ -1251,7 +1267,7 @@ function renderValidation() {
     <p class="mt-3 text-sm text-slate-600 dark:text-slate-300"><strong>Sonuç:</strong> ${DATA.llm.passed}/${DATA.llm.n} rapor dört kuralın tümünden geçti. ${DATA.llm.certainty_warnings} raporda istemde yasaklanan “tespit edilmiştir” ifadesi vardı (yalnızca uyarı).</p>
     <div class="mt-3 text-xs rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-2.5"><strong>Otomatik denetimin yakalamadığı hatalar</strong> (30 rapor elle okundu; hekim değerlendirmesi değildir):
       <ul class="mt-1 list-disc pl-5 space-y-1">
-        <li>Eşik üstü bulgusu ve zon metni olan ${DATA.llm.with_findings_and_zone} raporun <strong>4'ünde</strong> (64541, 64543, 64545, 64562) bulgu, Grad-CAM bölgesinde yer alıyormuş gibi yazıldı. Grad-CAM modelin baktığı yeri gösterir, bulgunun yerini kanıtlamaz.</li>
+        <li>Eşik üstü bulgusu ve zon metni olan ${DATA.llm.with_findings_and_zone} raporun <strong>${DATA.bridge.agreed.main_old64562.H1.A}'inde</strong> (64541, 64543, 64545, 64553, 64562) bulgu, Grad-CAM bölgesinde yer alıyormuş gibi yazıldı. Grad-CAM modelin baktığı yeri gösterir, bulgunun yerini kanıtlamaz.</li>
         <li><strong>En ciddi örnek 64562:</strong> Grad-CAM “Destek Cihazları” için üretilmişti, rapor ise aynı bölgeyi Pnömotoraks'a atfetti. Nedeni, ölçüm sırasındaki API sürümünün Grad-CAM'i eşiği aşan bulgu yerine en yüksek ham olasılıklı sınıf için üretmesiydi; bu seçim ölçümden sonra düzeltildi. Etkilenen iki rapor yeniden üretildi: Grad-CAM artık bulguyla aynı sınıfa ait ve yeni 64562 raporu Pnömotoraks'ı bölgeye yerleştirmiyor (results/dgxspark_llm_responses_v3_camfix.jsonl; yukarıdaki sayılara dahil değildir). Bulgu içeren ${DATA.llm.with_findings} görüntünün ${DATA.llm.cam_class_mismatch}'sinde iki sınıf farklıydı.</li>
         <li>64547 (view2) raporu, girdide dayanağı olmayan “radyolojik olarak anlamlı bir değişiklik gözlenmemektedir” yargısını ekledi.</li>
       </ul></div>

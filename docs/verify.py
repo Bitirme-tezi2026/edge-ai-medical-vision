@@ -143,6 +143,37 @@ for r in ea:
     assert sum(int(r[k]) for k in ("tp", "fp", "fn", "tn")) == int(r["images"]), r
     if r["scope"] == "llm30" and r["model"] == "structured_60.onnx":
         cmp(f"err llm30 detected {r['class']}", sum(x["predictions"][r["class"]]["detected"] for x in L3.values()), str(int(r["tp"]) + int(r["fp"])))
+# Metin köprüsü deneyi: sayılar anahtar ve sayım dosyalarından bağımsız olarak yeniden hesaplanır
+BR = os.path.join(RES, "llm_bridge_sayim")
+bkey = json.load(open(os.path.join(BR, "ANAHTAR_sayim_bitmeden_acma.json"), encoding="utf-8"))["anahtar"]
+marks = {n: {r["kod"]: r for r in csv.DictReader(open(os.path.join(BR, f), newline="", encoding="utf-8-sig"), delimiter=";")}
+         for n, f in (("agreed", "ortak_kararlar.csv"), ("researcher", "sayim_sonucu.csv"), ("assistant", "claude_isaretleri_sayim_bitmeden_acma.csv"))}
+form = json.loads(re.search(r'const D=(\[.*?\]),FID=', open(os.path.join(BR, "sayim_formu.html"), encoding="utf-8").read(), re.S).group(1))
+gen = {(r["image"], r["group"]): r["summary"].strip() for r in map(json.loads, open(os.path.join(RES, "llm_bridge_reports_bc.jsonl"), encoding="utf-8")) if r["status"] == "ok"}
+gen.update({(i, "A"): r["clinical_report"]["summary"].strip() for i, r in L3.items()})
+gen[("valid/patient64562/study1/view1_frontal.jpg", "A_eski")] = gen[("valid/patient64562/study1/view1_frontal.jpg", "A")]
+gen.update({(r["image"], "A"): r["result"]["clinical_report"]["summary"].strip() for r in fix})
+assert all(gen[(k["image"], k["grup"])] == f["text"] and k["kod"] == f["code"] for k, f in zip(bkey, form)) and len(bkey) == len(form) == 69
+for k in bkey:
+    for q in ("H1", "H2", "H3", "H4"):
+        a, b, c = (marks[n][k["kod"]][q] for n in ("agreed", "researcher", "assistant"))
+        assert {a, b, c} <= {"0", "1"} and a in (b, c), (k, q)
+for n, parts in D["bridge"].items():
+    for part, e in parts.items():
+        drop = "A" if part == "main_old64562" else "A_eski"
+        sel = {}
+        for k in bkey:
+            if k["bolum"] == (2 if part == "extra" else 1) and not ("64562" in k["image"] and k["grup"] == drop):
+                sel[(k["grup"][0], k["image"])] = marks[n][k["kod"]]
+        for g in "ABC":
+            cmp(f"bridge {n} {part} n {g}", e["n"][g], str(sum(x[0] == g for x in sel)))
+            for q in ("H1", "H2", "H3", "H4"):
+                cmp(f"bridge {n} {part} {q} {g}", e[q][g], str(sum(int(v[q]) for x, v in sel.items() if x[0] == g)))
+        for q in ("H1", "H2", "H3", "H4"):
+            for x, y in ("AC", "AB", "BC"):
+                d = [int(v[q]) - int(sel[(y, i)][q]) for (g, i), v in sel.items() if g == x and (y, i) in sel]
+                lo, m = min(d.count(1), d.count(-1)), d.count(1) + d.count(-1)
+                cmp(f"bridge {n} {part} {q} p{x}{y}", e[q]["p_" + x + y], str(round(min(1.0, sum(math.comb(m, j) for j in range(lo + 1)) * 2.0 ** (1 - m)), 4)))
 # headline numbers quoted in hard-coded prose
 acc = {x["model"]: x for x in D["accuracy"]}
 print("size reduction %.1f%%" % ((1 - acc["structured_60.onnx"]["size_mb"] / acc["baseline_densenet121.onnx"]["size_mb"]) * 100))
