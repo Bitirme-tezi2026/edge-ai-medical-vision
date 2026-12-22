@@ -46,6 +46,8 @@ for d in ("rpi4", "desktop_cpu", "rtx3080", "dgxspark"):
             cmp(f"off {d} {r['model']} {k}", e[k], v)
 for kind, key in (("phase2_summary_*.csv", "phase2"), ("e2e_summary_*_v2_*.csv", "phase3")):
     files = glob.glob(os.path.join(RES, kind))
+    if key == "phase3":  # geçersiz v2 LLM ölçümü yerine v3 kullanılır
+        files = [f for f in files if "_v2_llm_" not in f] + [os.path.join(RES, "e2e_summary_dgxspark_e2e_v3_llm_text_structured60.csv")]
     assert len(files) == len(D[key]), (key, len(files), len(D[key]))
     for f in files:
         for r in rows(f):
@@ -105,11 +107,27 @@ for k, val in (("n", len(cam)), ("n_iou", len(iou)), ("n_spearman", len(rho)),
     cmp(f"cam {k}", C[k], str(val))
 cmp("cam hist total", sum(C["iou_hist"]), str(len(iou)))
 assert D["thresholds"] == json.load(open(os.path.join(RES, "thresholds.json"), encoding="utf-8"))
-assert D["cases"] == json.load(open(os.path.join(RES, "dgxspark_sample_clinical_reports.json"), encoding="utf-8"))
+# LLM raporları (v3): vakalar ham kayıtla birebir, özet bağımsız olarak yeniden hesaplanır
+L3 = {r["image"]: r["result"] for r in map(json.loads, open(os.path.join(RES, "dgxspark_llm_responses_v3.jsonl"), encoding="utf-8"))}
+assert [c["image"] for c in D["cases"]] == [f"valid/patient{p}/study1/view1_frontal.jpg" for p in (64541, 64542, 64543)]
+assert all(c["result"] == L3[c["image"]] for c in D["cases"])
+ldet = rows(os.path.join(RES, "e2e_details_dgxspark_e2e_v3_llm_text_structured60.csv"))
+lval = rows(os.path.join(RES, "llm_report_validation_dgxspark_v3.csv"))
+assert [r["image_path"] for r in ldet] == list(L3) == [r["id"] for r in lval]
+lms = [float(r["llm_ms"]) for r in ldet]
+pos = [r for r in L3.values() if any(p["detected"] for c, p in r["predictions"].items() if c != "No Finding")]
+for k, val in (("n", len(L3)), ("filled", sum(bool(r["clinical_report"]["summary"].strip()) for r in L3.values())),
+               ("p50_ms", round(statistics.median(lms), 2)), ("min_ms", min(lms)), ("max_ms", max(lms)),
+               ("passed", sum(r["pass"] == "True" for r in lval)),
+               ("certainty_warnings", sum("tespit edilmiştir" in r["clinical_report"]["summary"] for r in L3.values())),
+               ("with_findings", len(pos)),
+               ("cam_class_mismatch", sum(not r["predictions"][r["focus_disease_gradcam"]]["detected"] for r in pos)),
+               ("with_findings_and_zone", sum(not r["gradcam_region"].startswith("lateral") for r in pos))):
+    cmp(f"llm {k}", D["llm"][k], str(val))
 # headline numbers quoted in hard-coded prose
 acc = {x["model"]: x for x in D["accuracy"]}
 print("size reduction %.1f%%" % ((1 - acc["structured_60.onnx"]["size_mb"] / acc["baseline_densenet121.onnx"]["size_mb"]) * 100))
 for i, pct in ((0, "39.18"), (1, "70.32"), (1, "15.19"), (2, "60.89")):
     assert pct in json.dumps(D["cases"][i]), pct
-print(f"checked {checked} CSV values, {bad} mismatches; thresholds.json + clinical JSON identical")
+print(f"checked {checked} CSV values, {bad} mismatches; thresholds.json + clinical reports identical")
 sys.exit(1 if bad else 0)

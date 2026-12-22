@@ -59,12 +59,25 @@ lateral, 0 failed requests in all 18 core scenarios)
 Grad-CAM for `structured_60` uses the matched PyTorch twin `structured_60_full.pth`. On the Raspberry Pi 4 all 14 thermal log entries show
 `throttled=0x0` (max 74.0 °C, `results/rpi4_thermal_log.txt`).
 
-**The v2 clinical-report run is not valid as an LLM result.** `dgxspark_e2e_v2_llm_text_structured60` (DGX Spark,
-`qwen3.5:9b`, 30 requests) completed over HTTP, but its response sizes show that the report texts were empty: each response
-is only about 98 bytes larger than the same request without a report. The 2500-token limit also covers the model's reasoning
-tokens, and the API still returned `status: "ok"`. Do not cite its "0 LLM failures" or its 64.6 s p50 as report
-generation. The API now uses `LLM_MAX_TOKENS` (default 8000) and reports empty or truncated text as `unavailable`. The run
-will be repeated under a v3 tag. The classifier and Grad-CAM scenarios are not affected.
+**Phase 3 v3: local LLM reports** (`results/e2e_summary_dgxspark_e2e_v3_llm_text_structured60.csv`, `qwen3.5:9b`, 10 warm-up +
+30 measured requests, 23 frontal / 7 lateral)
+
+| Metric | Value |
+|---|---|
+| Non-empty reports | 30 / 30 (0 LLM failures) |
+| LLM latency, median (min–max) | 148.5 s (101.5–202.9 s) |
+| Client end to end, p50 / p95 | 148.5 / 194.6 s |
+| Rule checks passed (`validate_llm_reports.py`) | 30 / 30, with 3 warnings for over-certain wording |
+
+- **Setup.** The LLM is served by a shared Ollama service on the university's cluster of six DGX Spark units. The GPU of the unit
+  running the API was idle during report generation, so the LLM most likely ran on another unit. The latency reflects shared use,
+  not dedicated hardware.
+- **Rule checks cover format and faithfulness to the input, not clinical correctness.** A manual read (not by a physician) found
+  errors they miss: 4 of the 14 reports with a finding and a zone text place the finding inside the Grad-CAM region. In
+  `patient64562` the region belonged to Support Devices but was attributed to Pneumothorax, because the API computes Grad-CAM for the
+  class with the highest raw probability, not for the finding above its threshold (2 of 17 images with findings).
+- **Do not cite the older LLM run.** The reports of `dgxspark_e2e_v2_llm_text_structured60` were empty: its 2500-token limit was used up
+  by reasoning tokens. The API now uses `LLM_MAX_TOKENS` (default 8000) and reports empty or truncated text as `unavailable`.
 
 ## Pipeline
 
@@ -259,7 +272,7 @@ Endpoints:
 | Edge | Raspberry Pi 4 Model B, 2 GB RAM, Cortex-A72 ×4 @ 1.5 GHz | ONNX Runtime CPU | Headless over SSH; thermal-gated benchmarks |
 | Desktop CPU | AMD Zen 2 desktop CPU (x86-64) | ONNX Runtime CPU | Windows |
 | Desktop GPU | NVIDIA GeForce RTX 3080 (10 GB) | ONNX Runtime CUDA | Windows; training and pruning machine |
-| Server | NVIDIA DGX Spark (GB10, ARM64, unified memory) | ONNX Runtime CUDA | Also hosts the Ollama LLM |
+| Server | NVIDIA DGX Spark (GB10, ARM64, unified memory) | ONNX Runtime CUDA | One unit of a shared six-unit cluster, which also serves the Ollama LLM |
 
 Software tested: Python 3.12, PyTorch 2.5.1 (CUDA 12.1), torchvision 0.20.1, onnxruntime-gpu 1.26.0 (RTX 3080 and
 desktop CPU; DGX Spark and Raspberry Pi 4 ran onnxruntime 1.32.0),

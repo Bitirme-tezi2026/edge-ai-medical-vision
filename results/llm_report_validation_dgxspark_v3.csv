@@ -1,0 +1,31 @@
+source,id,status,sentences,sentences_ok,closing_ok,format_ok,numbers_ok,classes_ok,hallucinated_numbers,hallucinated_classes,warnings,pass
+dgxspark_llm_responses_v3.jsonl,valid/patient64541/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64542/study1/view1_frontal.jpg,denetlendi,3,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64542/study1/view2_lateral.jpg,denetlendi,3,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64543/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64544/study1/view1_frontal.jpg,denetlendi,3,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64545/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64546/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64547/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,kesinlik ifadesi: tespit edilmiştir,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64547/study1/view2_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64547/study1/view3_lateral.jpg,denetlendi,3,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64548/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64549/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64550/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64551/study1/view1_frontal.jpg,denetlendi,3,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64551/study1/view2_lateral.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64552/study1/view1_frontal.jpg,denetlendi,3,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64553/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64554/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64555/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64556/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64556/study1/view2_lateral.jpg,denetlendi,4,True,True,True,True,True,,,kesinlik ifadesi: tespit edilmiştir,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64557/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64558/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64558/study1/view2_lateral.jpg,denetlendi,3,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64559/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,kesinlik ifadesi: tespit edilmiştir,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64559/study1/view2_lateral.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64560/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64560/study1/view2_lateral.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64561/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True
+dgxspark_llm_responses_v3.jsonl,valid/patient64562/study1/view1_frontal.jpg,denetlendi,4,True,True,True,True,True,,,,True

@@ -70,9 +70,13 @@ def scenario_of(r):
     return "plain"
 
 
-# Yalnızca v2 Faz 3 dosyaları: v1 satırları Grad-CAM/LLM süresini ağ süresine sayıyordu (karşılaştırılamaz).
+# Faz 3: v2 dosyaları (v1 satırları Grad-CAM/LLM süresini ağ süresine sayıyordu, karşılaştırılamaz).
+# LLM senaryosu v3'ten alınır: v2 LLM ölçümünde rapor metinleri boştu (2500 token sınırı).
+LLM_V3 = "dgxspark_e2e_v3_llm_text_structured60"
 p3 = []
-for f in sorted(glob.glob(os.path.join(RES, "e2e_summary_*_v2_*.csv"))):
+for f in sorted(glob.glob(os.path.join(RES, "e2e_summary_*_v2_*.csv"))) + [os.path.join(RES, f"e2e_summary_{LLM_V3}.csv")]:
+    if "_v2_llm_" in os.path.basename(f):
+        continue
     for r in read(f):
         r["device"] = device_of(r["tag"]); r["source"] = os.path.basename(f); r["scenario"] = scenario_of(r)
         p3.append(r)
@@ -135,8 +139,34 @@ data["cam_agreement"] = cam_summary(os.path.join(RES, "cam_agreement_structured6
 
 with open(os.path.join(RES, "thresholds.json"), encoding="utf-8") as fh:
     data["thresholds"] = json.load(fh)
-with open(os.path.join(RES, "dgxspark_sample_clinical_reports.json"), encoding="utf-8") as fh:
-    data["cases"] = json.load(fh)
+
+# LLM raporları (v3): üç örnek vaka ve rapor denetimi özeti
+CASE_PATIENTS = ("patient64541", "patient64542", "patient64543")
+with open(os.path.join(RES, "dgxspark_llm_responses_v3.jsonl"), encoding="utf-8") as fh:
+    llm_rows = [json.loads(line) for line in fh if line.strip()]
+data["cases"] = [r for r in llm_rows if r["image"].endswith("view1_frontal.jpg") and r["image"].split("/")[1] in CASE_PATIENTS]
+assert len(data["cases"]) == len(CASE_PATIENTS)
+
+
+def llm_summary():
+    """v3 LLM ölçümünün süre dağılımı, kural denetimi ve Grad-CAM/bulgu uyumu."""
+    with open(os.path.join(RES, f"e2e_details_{LLM_V3}.csv"), newline="", encoding="utf-8") as fh:
+        det = [r for r in csv.DictReader(fh) if r["llm_status"] == "ok"]
+    with open(os.path.join(RES, "llm_report_validation_dgxspark_v3.csv"), newline="", encoding="utf-8") as fh:
+        val = list(csv.DictReader(fh))
+    ms = [float(r["llm_ms"]) for r in det]
+    found = [r["result"] for r in llm_rows if r["result"]["detected_findings"]]
+    return {
+        "n": len(llm_rows), "filled": sum(int(r["llm_chars"]) > 0 for r in det),
+        "p50_ms": round(_median(ms), 2), "min_ms": min(ms), "max_ms": max(ms),
+        "passed": sum(r["pass"] == "True" for r in val), "certainty_warnings": sum(bool(r["warnings"]) for r in val),
+        "with_findings": len(found),
+        "cam_class_mismatch": sum(r["focus_disease_gradcam"] not in [d["class"] for d in r["detected_findings"]] for r in found),
+        "with_findings_and_zone": sum(r["view"] == "frontal" for r in found),
+    }
+
+
+data["llm"] = llm_summary()
 
 blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 with open(TPL, encoding="utf-8") as fh:
