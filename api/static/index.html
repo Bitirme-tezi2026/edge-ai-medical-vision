@@ -100,6 +100,11 @@
       border-left: 3px solid var(--accent); font-size: 0.88rem; line-height: 1.55; white-space: pre-line;
       display: none;
     }
+    .region-box {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #0f172a;
+      border: 1px solid var(--border); font-size: 0.88rem; line-height: 1.5; display: none;
+    }
+    .region-box small { display: block; margin-top: 4px; color: var(--muted); font-size: 0.8rem; }
   </style>
 </head>
 <body>
@@ -131,6 +136,10 @@
             <img id="cam-img" alt="Grad-CAM" />
             <span id="cam-label">Grad-CAM Odak Haritası</span>
           </div>
+        </div>
+        <div class="region-box" id="region-box">
+          <strong>Modelin odaklandığı bölge:</strong> <span id="region-text"></span>
+          <small>Modelin <span id="region-class"></span> için baktığı alandır; bulgunun yerini kanıtlamaz.</small>
         </div>
 
         <div class="controls">
@@ -190,6 +199,7 @@
       document.getElementById('preview-box').style.display = 'grid';
       document.getElementById('preview-box').classList.remove('dual');
       document.getElementById('cam-wrap').style.display = 'none';
+      document.getElementById('region-box').style.display = 'none';
       document.getElementById('run-btn').disabled = false;
     });
 
@@ -228,6 +238,11 @@
           document.getElementById('cam-wrap').style.display = 'none';
           document.getElementById('preview-box').classList.remove('dual');
         }
+
+        // Grad-CAM bölge metni LLM raporundan ayrı gösterilir: LLM bu bölgeyi bulgunun yeri gibi yazabiliyor
+        document.getElementById('region-text').textContent = data.gradcam_region || '';
+        document.getElementById('region-class').textContent = data.focus_disease_gradcam || '';
+        document.getElementById('region-box').style.display = data.gradcam_region ? 'block' : 'none';
 
         const reportBox = document.getElementById('report-box');
         if (data.clinical_report) {
