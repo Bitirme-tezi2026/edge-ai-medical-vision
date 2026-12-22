@@ -86,6 +86,7 @@
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#dogrulama">Doğrulama</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Vakalar</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#sinirliliklar">Sınırlılıklar</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
     </div>
     <button id="themeBtn" class="ml-auto no-print whitespace-nowrap text-sm px-3 py-1.5 rounded-lg border border-slate-300 dark:border-ink-800 hover:bg-slate-100 dark:hover:bg-ink-800" aria-label="Açık/koyu tema değiştir">
@@ -103,6 +104,7 @@
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#dogrulama">Doğrulama</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Vakalar</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#sinirliliklar">Sınırlılıklar</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
     </div>
   </div>
@@ -464,7 +466,7 @@
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vCam"></div>
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vStats"></div>
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vLlm"></div>
-    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 lg:col-span-2" id="vErr"></div>
+    <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 lg:col-span-2 scroll-mt-28" id="vErr"></div>
   </div>
 </section>
 
@@ -501,6 +503,13 @@
   </div>
 </section>
 
+<!-- ============ SINIRLILIKLAR ============ -->
+<section id="sinirliliklar" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Sınırlılıklar</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Sonuçlar bu sınırlar içinde yorumlanmalıdır. Sistem bir araştırma prototipidir, klinik kullanıma hazır değildir.</p>
+  <div class="mt-5 grid lg:grid-cols-2 gap-5 text-sm leading-relaxed" id="limits"></div>
+</section>
+
 <!-- ============ 7. YOL HARİTASI ============ -->
 <section id="yolharitasi" class="py-10 border-t border-slate-200 dark:border-ink-800">
   <h2 class="text-2xl font-bold tracking-tight">Gelecek Çalışma · Tezin 2. Dönemi</h2>
@@ -535,7 +544,7 @@
 </section>
 
 <footer class="pt-8 border-t border-slate-200 dark:border-ink-800 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-  <div class="font-semibold text-slate-700 dark:text-slate-300">Sınırlılıklar ve yöntem notları</div>
+  <div class="font-semibold text-slate-700 dark:text-slate-300">Yöntem notları</div>
   <ul class="mt-2 list-disc pl-5 space-y-1">
     <li>Tüm gecikmeler batch = 1 ile, ısınma turlarından sonra ölçülmüştür. Raspberry Pi 4'te her modelden önce CPU sıcaklığının 60 °C altına inmesi beklenmiştir.</li>
     <li>Faz 3 v2 sunucu süresi (<code class="font-mono">total_server_ms</code>) Grad-CAM, kodlama ve LLM adımlarını kapsar; “istemci − sunucu” farkı yerel HTTP aktarım süresidir: üç donanımda da istemci sunucuyla aynı cihazda çalıştığından hastane ağı veya Wi-Fi gecikmesi ölçülmemiştir. Bu sayfa v2 ölçümlerini, LLM senaryosu için v3 ölçümünü kullanır (v1 dosyaları Grad-CAM/LLM süresini ağ süresine saydığı için karşılaştırılamaz).</li>
@@ -543,7 +552,6 @@
     <li>LLM (<code class="font-mono">qwen3.5:9b</code>, <code class="font-mono">temperature = 0.2</code>, <code class="font-mono">seed = 42</code>) DGX Spark kümesindeki paylaşımlı Ollama servisiyle, 30 istekle ölçülmüştür (v3, 10 ısınma isteği, 8000 token sınırı). Önceki v2 LLM ölçümünde 2500 token sınırı nedeniyle rapor metinleri boş kaldığından o dosya geçersizdir ve bu sayfada kullanılmaz.</li>
     <li>Doğrulama kümesi ağırlık seçimi, öğrenme oranı planlaması ve eşik seçimi için de kullanılmıştır; ayrı bir test kümesi yoktur. Optimal F1 değerleri bu nedenle iyimserdir.</li>
     <li>Ortalama AUROC, az pozitif örnekli sınıflara (Akciğer Lezyonu, Diğer Plevral Bulgular) çok duyarlıdır; modeller arasındaki küçük farklar kesin üstünlük olarak yorumlanmamalıdır.</li>
-    <li>Uzamsal-metin köprüsünün LLM halüsinasyonunu azaltma etkisi tasarım hedefidir; nicel olarak ölçülmemiştir.</li>
     <li>LLM raporları karar destek amaçlıdır; nihai tanı yetkisi hekimdedir.</li>
     <li>Veri kaynağı: <code class="font-mono">results/*.csv</code>, <code class="font-mono">results/thresholds.json</code>, <code class="font-mono">results/dgxspark_llm_responses_v3.jsonl</code>.</li>
   </ul>
@@ -1189,6 +1197,23 @@ function renderValidation() {
       <li>Örnek: 64562 görüntüsünün etiketi “Bulgu Yok”; rapordaki Pnömotoraks modelin yanlış alarmıdır.</li>
     </ul>
     <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">“Bulgu Yok” sınıfı sayılmamıştır. Her model kendi Optimal-F1 eşikleriyle değerlendirildi; eşikler aynı kümede seçildiğinden sonuçlar iyimserdir. ${e30[SM].images} görüntü rastgele seçilmemiştir (listenin başı), genel başarı ölçüsü değildir. Kaynak: results/error_analysis.csv</p>`;
+  // Sınırlılıklar bölümü
+  const limCard = (title, items) => `<div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5"><h3 class="font-semibold text-base">${title}</h3><ul class="mt-2 space-y-2 list-disc pl-5 text-slate-600 dark:text-slate-300">${items.map(([h, t]) => `<li><strong>${h}</strong> ${t}</li>`).join('')}</ul></div>`;
+  document.getElementById('limits').innerHTML =
+    limCard('Modelin ve raporların gözlenen kusurları', [
+      ['Kaçırılan bulgular ve yanlış alarmlar:', `structured_60, ${eA[SM].images} görüntüde etiketli ${eA[SM].tp + eA[SM].fn} bulgunun ${eA[SM].fn} tanesini kaçırdı ve ${eA[SM].fp} yanlış alarm verdi. Temel modelde bu sayılar ${eA[BM].fn} ve ${eA[BM].fp}. Ayrıntı: <a class="underline" href="#vErr">Hatalar nereden geliyor?</a>`],
+      ['Hatalar rapora taşınır:', 'LLM röntgeni görmez; modelin kaçırdığı bulgu raporda da yer almaz, yanlış alarm rapora girer.'],
+      ['Bulgu yeri hatalı kurulabilir:', `Bulgusu ve bölge metni olan ${DATA.llm.with_findings_and_zone} raporun 4 tanesinde bulgu, Grad-CAM bölgesinde yer alıyormuş gibi yazıldı. Grad-CAM modelin baktığı yeri gösterir, hastalığın yerini kanıtlamaz.`],
+      ['Rapor süresi uzun:', `Paylaşımlı kümede rapor başına medyan ${fmt(DATA.llm.p50_ms / 1000, 0)} sn.`]
+    ]) +
+    limCard('Bu çalışmada ölçülmeyenler', [
+      ['Klinik doğruluk:', 'Raporlar bir hekim tarafından değerlendirilmedi; otomatik denetim yalnızca biçimi ve girdiye bağlılığı ölçer.'],
+      ['Gerçek ağ:', 'İstemci ve sunucu aynı cihazdaydı; hastane ağı veya Wi-Fi gecikmesi ölçülmedi.'],
+      ['Eş zamanlı kullanım:', 'İstekler sırayla gönderildi; aynı anda birden çok kullanıcının etkisi bilinmiyor.'],
+      ['Metin köprüsünün rapora etkisi:', 'Bölge metninin LLM hatalarını azaltıp azaltmadığı karşılaştırmalı olarak sınanmadı.'],
+      ['Genellenebilirlik:', `Ayrı bir test kümesi veya başka bir hastanenin verisi kullanılmadı. LLM ölçümü tek model, tek istem ve doğrulama listesinin ilk ${DATA.llm.n} görüntüsüyle yapıldı.`],
+      ['Ölçümler arası değişkenlik:', 'Panelde her Faz 3 senaryosu tek ölçüm turuyla temsil edilir; günler arası değişim raporlanmadı.']
+    ]);
   // 4) LLM rapor denetimi (v3) + elle okuma bulguları
   document.getElementById('vLlm').innerHTML = vHead('LLM klinik rapor kural denetimi', 'scripts/validate_llm_reports.py', badge(DATA.llm.passed === DATA.llm.n, `${DATA.llm.passed}/${DATA.llm.n} biçim kuralları`)) + `
     <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Her rapor için otomatik denetlenen kurallar (anti-halüsinasyon):</p>
