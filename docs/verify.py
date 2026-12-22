@@ -124,6 +124,11 @@ for k, val in (("n", len(L3)), ("filled", sum(bool(r["clinical_report"]["summary
                ("cam_class_mismatch", sum(not r["predictions"][r["focus_disease_gradcam"]]["detected"] for r in pos)),
                ("with_findings_and_zone", sum(not r["gradcam_region"].startswith("lateral") for r in pos))):
     cmp(f"llm {k}", D["llm"][k], str(val))
+# Grad-CAM sınıf seçimi düzeltmesinden sonra yeniden üretilen iki rapor: tahminler aynı, CAM sınıfı eşik üstü bulgu
+fix = [json.loads(line) for line in open(os.path.join(RES, "dgxspark_llm_responses_v3_camfix.jsonl"), encoding="utf-8")]
+assert {r["image"] for r in fix} == {i for i, r in L3.items() if r in pos and not r["predictions"][r["focus_disease_gradcam"]]["detected"]}
+assert all(r["result"]["predictions"] == L3[r["image"]]["predictions"]
+           and r["result"]["predictions"][r["result"]["focus_disease_gradcam"]]["detected"] for r in fix)
 # headline numbers quoted in hard-coded prose
 acc = {x["model"]: x for x in D["accuracy"]}
 print("size reduction %.1f%%" % ((1 - acc["structured_60.onnx"]["size_mb"] / acc["baseline_densenet121.onnx"]["size_mb"]) * 100))

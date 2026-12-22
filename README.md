@@ -74,8 +74,13 @@ Grad-CAM for `structured_60` uses the matched PyTorch twin `structured_60_full.p
   not dedicated hardware.
 - **Rule checks cover format and faithfulness to the input, not clinical correctness.** A manual read (not by a physician) found
   errors they miss: 4 of the 14 reports with a finding and a zone text place the finding inside the Grad-CAM region. In
-  `patient64562` the region belonged to Support Devices but was attributed to Pneumothorax, because the API computes Grad-CAM for the
-  class with the highest raw probability, not for the finding above its threshold (2 of 17 images with findings).
+  `patient64562` the region belonged to Support Devices but was attributed to Pneumothorax, because the API then computed Grad-CAM for
+  the class with the highest raw probability, not for the finding above its threshold (2 of 17 images with findings).
+- **Fixed after this run.** Without `target_disease`, Grad-CAM now targets the most probable finding above its threshold, and falls
+  back to the highest raw probability only when there is none. This changes the Grad-CAM class for 4 of the 234 validation images;
+  predictions are identical. The committed v2 and v3 results were recorded with the old selection. The two
+  affected reports were regenerated on the DGX Spark (`results/dgxspark_llm_responses_v3_camfix.jsonl`): both pass the rule checks,
+  and the `patient64562` report no longer places Pneumothorax in the Grad-CAM region. They are not part of the 30-report statistics.
 - **Do not cite the older LLM run.** The reports of `dgxspark_e2e_v2_llm_text_structured60` were empty: its 2500-token limit was used up
   by reasoning tokens. The API now uses `LLM_MAX_TOKENS` (default 8000) and reports empty or truncated text as `unavailable`.
 
@@ -223,7 +228,7 @@ Benchmark tags **must** start with `rpi4`, `desktop_cpu`, `local_rtx3080`, `rtx3
 | `LLM_TIMEOUT_S`, `LLM_SEED` | `120`, `42` | LLM timeout and sampling seed (temperature 0.2). |
 | `LLM_MAX_TOKENS` | `8000` | Output token limit, including reasoning tokens. Empty or truncated reports return `status: "unavailable"`. |
 | `ORT_INTRA_OP_THREADS` | `0` (ORT default) | ONNX Runtime intra-op threads, reported by `/health`. |
-| `MAX_UPLOAD_MB` | `15` | Upload size limit (HTTP 413 above it). |
+| `MAX_UPLOAD_MB` | `15` | Upload size limit (HTTP 413 above it). Only JPEG and PNG content is decoded; anything else returns 400. |
 
 Endpoints:
 
