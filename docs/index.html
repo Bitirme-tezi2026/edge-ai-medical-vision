@@ -77,17 +77,18 @@
   <div class="max-w-7xl mx-auto px-4 h-14 flex items-center gap-4">
     <a href="#hero" class="font-bold tracking-tight whitespace-nowrap">CheXpert<span class="text-sky-600 dark:text-sky-400">-EdgeAI</span></a>
     <div class="hidden xl:flex gap-1 text-sm whitespace-nowrap text-slate-600 dark:text-slate-400">
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#bulgular">Bulgular</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yontem">Yöntem</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#mimari">Mimari</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1 · Budama</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz2">Faz 2 · Yerel</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#dogrulama">Doğrulama</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Vakalar</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#sinirliliklar">Sınırlılıklar</a>
-      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#bulgular">Bulgular</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yontem">Yöntem</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#mimari">Mimari</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1 · Budama</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz2">Faz 2 · Yerel</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#dogrulama">Doğrulama</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Vakalar</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#sinirliliklar">Sınırlılıklar</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#kaynakca">Kaynakça</a>
     </div>
     <button id="themeBtn" class="ml-auto no-print whitespace-nowrap text-sm px-3 py-1.5 rounded-lg border border-slate-300 dark:border-ink-800 hover:bg-slate-100 dark:hover:bg-ink-800" aria-label="Açık/koyu tema değiştir">
       <span class="dark:hidden">🌙 Koyu tema</span><span class="hidden dark:inline">☀️ Açık tema</span>
@@ -106,6 +107,7 @@
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#vakalar">Vakalar</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#sinirliliklar">Sınırlılıklar</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yolharitasi">Yol Haritası</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#kaynakca">Kaynakça</a>
     </div>
   </div>
 </nav>
@@ -145,7 +147,7 @@
       <ul class="mt-2 space-y-1.5 text-slate-600 dark:text-slate-300 leading-relaxed">
         <li><strong>CheXpert-v1.0-small</strong>, 14 sınıflı çok etiketli sınıflandırma</li>
         <li>Doğrulama kümesi: <strong class="num" id="valN"></strong> görüntü; tüm doğruluk metrikleri ve gecikme ölçümleri bu görüntüler üzerinde alınmıştır</li>
-        <li>Etiket politikası: NaN → 0; belirsiz (−1) etiketler <strong>Atelektazi</strong> ve <strong>Ödem</strong> için 1 (U-Ones), diğer 12 sınıf için 0 (U-Zeros)</li>
+        <li>Etiket politikası: NaN → 0; belirsiz (−1) etiketler <strong>Atelektazi</strong> ve <strong>Ödem</strong> için 1 (U-Ones), diğer 12 sınıf için 0 (U-Zeros). Yaklaşım CheXpert makalesinden alınmıştır <a class="underline" href="#kaynak-1">[1]</a>; makalenin nihai modeli de bu iki bulguda U-Ones kullanır. Diğer 12 sınıfta U-Zeros bu çalışmanın tercihidir</li>
         <li>Girdi: 224×224 RGB, ImageNet ortalama/std normalizasyonu, NCHW</li>
       </ul>
     </div>
@@ -164,7 +166,7 @@
       <ul class="mt-2 space-y-1.5 text-slate-600 dark:text-slate-300 leading-relaxed">
         <li><strong>Yapısal olmayan:</strong> tüm Conv2d katmanlarında L1 büyüklük budaması (<code class="font-mono text-xs">prune.l1_unstructured</code>); tensör boyutları değişmez</li>
         <li><strong>Yapısal:</strong> torch-pruning <code class="font-mono text-xs">MagnitudePruner</code>, <code class="font-mono text-xs">MagnitudeImportance(p=1)</code>, sınıflandırıcı katmanı hariç; kanallar fiziksel olarak kaldırılır</li>
-        <li>Oranlar: %20 / %40 / %60; her model 2 epoch ince ayar (AdamW, lr = 1e-4)</li>
+        <li>Oranlar: %20 / %40 / %60; her budanan model 2 epoch ince ayar (AdamW, lr = 1e-4); temel model bu ek eğitimi almadı</li>
         <li>ONNX: opset 17, <code class="font-mono text-xs">dynamo=False</code>, dinamik batch ekseni</li>
       </ul>
     </div>
@@ -466,7 +468,7 @@
 <!-- ============ DOĞRULAMA & GÜVENCE ============ -->
 <section id="dogrulama" class="py-10 border-t border-slate-200 dark:border-ink-800">
   <h2 class="text-2xl font-bold tracking-tight">Doğrulama &amp; Güvence Metrikleri</h2>
-  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Sonuçların güvenilirliğini beş doğrulama betiği denetler (<code class="font-mono text-sm">scripts/</code>). Her kart, kanıtın hangi betikten ve hangi sonuç dosyasından geldiğini belirtir.</p>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Sonuçların güvenilirliği altı betikle incelenir (<code class="font-mono text-sm">scripts/</code>). Her kart, kanıtın hangi betikten ve hangi sonuç dosyasından geldiğini belirtir.</p>
   <div class="mt-5 grid lg:grid-cols-2 gap-5">
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto" id="vParity"></div>
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vCam"></div>
@@ -550,6 +552,20 @@
   </div>
 </section>
 
+<!-- ============ 8. KAYNAKÇA ============ -->
+<section id="kaynakca" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Kaynakça</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Bu çalışmada kullanılan veri seti, model ve yöntemlerin kaynakları.</p>
+  <ol class="mt-5 space-y-3 list-decimal pl-5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+    <li id="kaynak-1" class="scroll-mt-28">Irvin, J., Rajpurkar, P., Ko, M. ve ark. (2019). <em>CheXpert: A Large Chest Radiograph Dataset with Uncertainty Labels and Expert Comparison.</em> AAAI Conference on Artificial Intelligence, 33(01), 590–597. <a class="underline break-all" href="https://doi.org/10.1609/aaai.v33i01.3301590">doi:10.1609/aaai.v33i01.3301590</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: Veri seti ve belirsiz etiketler için U-Ones / U-Zeros yaklaşımı</div></li>
+    <li id="kaynak-2" class="scroll-mt-28">Huang, G., Liu, Z., van der Maaten, L., Weinberger, K. Q. (2017). <em>Densely Connected Convolutional Networks.</em> IEEE CVPR, 2261–2269. <a class="underline break-all" href="https://doi.org/10.1109/CVPR.2017.243">doi:10.1109/CVPR.2017.243</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: DenseNet-121 mimarisi</div></li>
+    <li id="kaynak-3" class="scroll-mt-28">Selvaraju, R. R., Cogswell, M., Das, A. ve ark. (2017). <em>Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization.</em> IEEE ICCV, 618–626. <a class="underline break-all" href="https://doi.org/10.1109/ICCV.2017.74">doi:10.1109/ICCV.2017.74</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: Isı haritası yöntemi</div></li>
+    <li id="kaynak-4" class="scroll-mt-28">Fang, G., Ma, X., Song, M., Bi Mi, M., Wang, X. (2023). <em>DepGraph: Towards Any Structural Pruning.</em> IEEE/CVF CVPR, 16091–16101. <a class="underline break-all" href="https://doi.org/10.1109/CVPR52729.2023.01544">doi:10.1109/CVPR52729.2023.01544</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: Yapısal budamada kullanılan torch-pruning kütüphanesi</div></li>
+    <li id="kaynak-5" class="scroll-mt-28">DeLong, E. R., DeLong, D. M., Clarke-Pearson, D. L. (1988). <em>Comparing the Areas under Two or More Correlated Receiver Operating Characteristic Curves: A Nonparametric Approach.</em> Biometrics, 44(3), 837–845. <a class="underline break-all" href="https://doi.org/10.2307/2531595">doi:10.2307/2531595</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: AUROC farkının sınanması</div></li>
+    <li id="kaynak-6" class="scroll-mt-28">McNemar, Q. (1947). <em>Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages.</em> Psychometrika, 12(2), 153–157. <a class="underline break-all" href="https://doi.org/10.1007/BF02295996">doi:10.1007/BF02295996</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: Metin köprüsü deneyindeki eşleştirilmiş test</div></li>
+  </ol>
+</section>
+
 <footer class="pt-8 border-t border-slate-200 dark:border-ink-800 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
   <div class="font-semibold text-slate-700 dark:text-slate-300">Yöntem notları</div>
   <ul class="mt-2 list-disc pl-5 space-y-1">
@@ -560,7 +576,7 @@
     <li>Doğrulama kümesi ağırlık seçimi, öğrenme oranı planlaması ve eşik seçimi için de kullanılmıştır; ayrı bir test kümesi yoktur. Optimal F1 değerleri bu nedenle iyimserdir.</li>
     <li>Ortalama AUROC, az pozitif örnekli sınıflara (Akciğer Lezyonu, Diğer Plevral Bulgular) çok duyarlıdır; modeller arasındaki küçük farklar kesin üstünlük olarak yorumlanmamalıdır.</li>
     <li>LLM raporları karar destek amaçlıdır; nihai tanı yetkisi hekimdedir.</li>
-    <li>Veri kaynağı: <code class="font-mono">results/*.csv</code>, <code class="font-mono">results/thresholds.json</code>, <code class="font-mono">results/dgxspark_llm_responses_v3.jsonl</code>.</li>
+    <li>Veri kaynağı: <code class="font-mono">results/*.csv</code>, <code class="font-mono">results/thresholds.json</code>, <code class="font-mono">results/dgxspark_llm_responses_v3.jsonl</code>, <code class="font-mono">results/llm_bridge_reports_bc.jsonl</code>, <code class="font-mono">results/llm_bridge_sayim/</code>.</li>
   </ul>
   <p class="mt-4">CheXpert-EdgeAI · Bitirme Tezi · 2026 ·
     <a class="underline hover:text-sky-600" href="https://bitirme-tezi2026.github.io/edge-ai-medical-vision/">Canlı panel</a> ·
@@ -1069,7 +1085,7 @@ function renderP3Static() {
       <th class="py-2 pr-3 text-right">Standart · sunucu</th><th class="py-2 pr-3 text-right">hız</th>
       <th class="py-2 pr-3 text-right">Grad-CAM metin · sunucu</th><th class="py-2 pr-3 text-right">hız</th>
       <th class="py-2 pr-3 text-right">Grad-CAM görüntü · sunucu</th><th class="py-2 pr-3 text-right">hız</th>
-      <th class="py-2 pr-3 text-right">Ağ p50 (s60)</th><th class="py-2 pr-3 text-right">istek/s (s60)</th></tr></thead>
+      <th class="py-2 pr-3 text-right">HTTP p50 (s60)</th><th class="py-2 pr-3 text-right">istek/s (s60)</th></tr></thead>
     <tbody>${P3_DEVICES.map(d => { const pb = p3(d, B, 'plain'), ps = p3(d, S, 'plain'), tb = p3(d, B, 'gradcam_text'), ts = p3(d, S, 'gradcam_text'), ib = p3(d, B, 'gradcam_image'), is = p3(d, S, 'gradcam_image');
       return `<tr class="border-b border-slate-100 dark:border-ink-800"><td class="py-1.5 pr-3 whitespace-nowrap"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[d])}"></span>${DEV_LABEL[d]}</td>
         ${cell(pb.inference_p50_ms, ps.inference_p50_ms)}${cell(pb.server_total_p50_ms, ps.server_total_p50_ms)}${cell(tb.server_total_p50_ms, ts.server_total_p50_ms)}${cell(ib.server_total_p50_ms, is.server_total_p50_ms)}
@@ -1092,7 +1108,7 @@ function renderP3() {
     { label: 'ONNX (ön işleme + çıkarım + son işleme)', f: r => r.server_total_mean_ms - r.gradcam_mean_ms - r.encode_mean_ms - r.llm_mean_ms, v: '--s1' },
     { label: 'Grad-CAM', f: r => r.gradcam_mean_ms, v: '--s3' },
     { label: 'JPEG/Base64 kodlama', f: r => r.encode_mean_ms, v: '--s4' },
-    { label: 'Ağ (istemci − sunucu)', f: r => r.network_mean_ms, v: '--s2' }];
+    { label: 'HTTP (istemci − sunucu)', f: r => r.network_mean_ms, v: '--s2' }];
   mk('chP3', {
     type: 'bar',
     data: { labels: rows.map(scenarioName), datasets: comp.map(c => ({ label: c.label, data: rows.map(c.f), backgroundColor: css(c.v), borderColor: css('--surface'), borderWidth: { right: 2 }, borderSkipped: false, maxBarThickness: 26 })) },
@@ -1139,7 +1155,7 @@ function renderP3() {
     <thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr>
       <th class="py-2 pr-3">Donanım</th><th class="py-2 pr-3">Senaryo</th><th class="py-2 pr-3">Model</th><th class="py-2 pr-3 text-right">n</th><th class="py-2 pr-3 text-right">Hata</th>
       <th class="py-2 pr-3 text-right">İstemci p50</th><th class="py-2 pr-3 text-right">Sunucu p50</th><th class="py-2 pr-3 text-right">Çıkarım p50</th>
-      <th class="py-2 pr-3 text-right">Grad-CAM</th><th class="py-2 pr-3 text-right">Kodlama</th><th class="py-2 pr-3 text-right">LLM</th><th class="py-2 pr-3 text-right">Ağ p50</th>
+      <th class="py-2 pr-3 text-right">Grad-CAM</th><th class="py-2 pr-3 text-right">Kodlama</th><th class="py-2 pr-3 text-right">LLM</th><th class="py-2 pr-3 text-right">HTTP p50</th>
       <th class="py-2 pr-3 text-right">Yanıt (KB)</th><th class="py-2 pr-3">Grad-CAM ağırlığı</th></tr></thead>
     <tbody>${all.map(r => `<tr class="border-b border-slate-100 dark:border-ink-800 ${r.device === d ? '' : 'opacity-60'}">
       <td class="py-1.5 pr-3 whitespace-nowrap"><span class="swatch mr-1.5" style="background:${css(DEV_VAR[r.device])}"></span>${DEV_LABEL[r.device]}</td>
@@ -1246,12 +1262,14 @@ function renderValidation() {
       ['Kaçırılan bulgular ve yanlış alarmlar:', `structured_60, ${eA[SM].images} görüntüde etiketli ${eA[SM].tp + eA[SM].fn} bulgunun ${eA[SM].fn} tanesini kaçırdı ve ${eA[SM].fp} yanlış alarm verdi. Temel modelde bu sayılar ${eA[BM].fn} ve ${eA[BM].fp}. Ayrıntı: <a class="underline" href="#vErr">Hatalar nereden geliyor?</a>`],
       ['Hatalar rapora taşınır:', 'LLM röntgeni görmez; modelin kaçırdığı bulgu raporda da yer almaz, yanlış alarm rapora girer.'],
       ['Bulgu yeri hatalı kurulabilir:', `Bölge metni verilen ${BR.n.A} bulgulu raporun ${BR.H1.A} tanesinde bulgu o bölgede yer alıyormuş gibi yazıldı; metin verilmeyen raporlarda bu hata görülmedi. Grad-CAM modelin baktığı yeri gösterir, hastalığın yerini kanıtlamaz. Ayrıntı: <a class="underline" href="#vBridge">metin köprüsü deneyi</a>`],
+      ['Budamanın etkisi ince ayardan ayrılamaz:', 'Budanan modeller fazladan 2 epoch eğitildi, temel model eğitilmedi. Doğruluk farkları budama ile ek eğitimin birlikte etkisidir; aynı ek eğitimi alan bir temel model denenmedi. Boyut ve hız kazancı bundan etkilenmez.'],
       ['Rapor süresi uzun:', `Paylaşımlı kümede rapor başına medyan ${fmt(DATA.llm.p50_ms / 1000, 0)} sn.`]
     ]) +
     limCard('Bu çalışmada ölçülmeyenler', [
       ['Klinik doğruluk:', 'Raporlar bir hekim tarafından değerlendirilmedi; otomatik denetim yalnızca biçimi ve girdiye bağlılığı ölçer.'],
       ['Gerçek ağ:', 'İstemci ve sunucu aynı cihazdaydı; hastane ağı veya Wi-Fi gecikmesi ölçülmedi.'],
       ['Eş zamanlı kullanım:', 'İstekler sırayla gönderildi; aynı anda birden çok kullanıcının etkisi bilinmiyor.'],
+      ['Güç tüketimi ve GPU belleği:', 'Hiçbir cihazda enerji tüketimi (watt) ölçülmedi. Bellek değerleri yalnızca sistem RAM kullanımıdır, GPU belleğini içermez.'],
       ['Genellenebilirlik:', `Ayrı bir test kümesi veya başka bir hastanenin verisi kullanılmadı. LLM ölçümü tek model, tek istem ve doğrulama listesinin ilk ${DATA.llm.n} görüntüsüyle yapıldı.`],
       ['Ölçümler arası değişkenlik:', 'Panelde her Faz 3 senaryosu tek ölçüm turuyla temsil edilir; günler arası değişim raporlanmadı.']
     ]);

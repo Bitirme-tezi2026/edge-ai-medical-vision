@@ -312,7 +312,7 @@ Endpoints:
      with v2 rows.
 8. **Determinism.** `train.py` and `src/optimize.py` seed Python, NumPy and PyTorch (`SEED`, default 42). The committed
    checkpoints predate this, so they come from a single unseeded run.
-9. **Not measured.** Clinical correctness of the reports (no physician review), latency over a real network, concurrent users,
+9. **Not measured.** Power consumption, GPU memory, clinical correctness of the reports (no physician review), latency over a real network, concurrent users,
    performance on data from another hospital, and day-to-day variation of the Phase 3 runs.
 
 ## Hardware and software environment
