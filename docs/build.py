@@ -168,6 +168,18 @@ def llm_summary():
 
 data["llm"] = llm_summary()
 
+# Bulgu düzeyinde hata sayıları (scripts/error_analysis.py): "No Finding" bir bulgu sayılmaz
+err = {}
+for r in read(os.path.join(RES, "error_analysis.csv")):
+    if r["class"] == "No Finding":
+        continue
+    e = err.setdefault(r["scope"], {}).setdefault(r["model"], {"images": r["images"], "tp": 0, "fp": 0, "fn": 0, "fn_ecm": 0})
+    for k in ("tp", "fp", "fn"):
+        e[k] += r[k]
+    if r["class"] == "Enlarged Cardiomediastinum":
+        e["fn_ecm"] = r["fn"]
+data["errors"] = err
+
 blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 with open(TPL, encoding="utf-8") as fh:
     html = fh.read()

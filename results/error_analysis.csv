@@ -1,0 +1,57 @@
+scope,model,class,images,threshold,tp,fp,fn,tn
+all,baseline_densenet121.onnx,No Finding,234,0.18,34,44,4,152
+all,baseline_densenet121.onnx,Enlarged Cardiomediastinum,234,0.1,7,5,102,120
+all,baseline_densenet121.onnx,Cardiomegaly,234,0.1,35,16,33,150
+all,baseline_densenet121.onnx,Lung Opacity,234,0.34,109,22,17,86
+all,baseline_densenet121.onnx,Lung Lesion,234,0.5,0,2,1,231
+all,baseline_densenet121.onnx,Edema,234,0.5,35,13,10,176
+all,baseline_densenet121.onnx,Consolidation,234,0.1,18,10,15,191
+all,baseline_densenet121.onnx,Pneumonia,234,0.1,1,7,7,219
+all,baseline_densenet121.onnx,Atelectasis,234,0.3,63,38,17,116
+all,baseline_densenet121.onnx,Pneumothorax,234,0.38,5,8,3,218
+all,baseline_densenet121.onnx,Pleural Effusion,234,0.5,49,9,18,158
+all,baseline_densenet121.onnx,Pleural Other,234,0.5,0,0,1,233
+all,baseline_densenet121.onnx,Fracture,234,0.5,0,1,0,233
+all,baseline_densenet121.onnx,Support Devices,234,0.3,100,21,7,106
+all,structured_60.onnx,No Finding,234,0.36,30,24,8,172
+all,structured_60.onnx,Enlarged Cardiomediastinum,234,0.1,6,3,103,122
+all,structured_60.onnx,Cardiomegaly,234,0.1,37,18,31,148
+all,structured_60.onnx,Lung Opacity,234,0.36,110,19,16,89
+all,structured_60.onnx,Lung Lesion,234,0.5,0,0,1,233
+all,structured_60.onnx,Edema,234,0.46,32,9,13,180
+all,structured_60.onnx,Consolidation,234,0.1,18,7,15,194
+all,structured_60.onnx,Pneumonia,234,0.12,1,1,7,225
+all,structured_60.onnx,Atelectasis,234,0.28,66,45,14,109
+all,structured_60.onnx,Pneumothorax,234,0.12,4,18,4,208
+all,structured_60.onnx,Pleural Effusion,234,0.48,44,6,23,161
+all,structured_60.onnx,Pleural Other,234,0.5,0,0,1,233
+all,structured_60.onnx,Fracture,234,0.5,0,0,0,234
+all,structured_60.onnx,Support Devices,234,0.38,90,18,17,109
+llm30,baseline_densenet121.onnx,No Finding,30,0.18,9,8,0,13
+llm30,baseline_densenet121.onnx,Enlarged Cardiomediastinum,30,0.1,1,0,8,21
+llm30,baseline_densenet121.onnx,Cardiomegaly,30,0.1,3,1,3,23
+llm30,baseline_densenet121.onnx,Lung Opacity,30,0.34,11,1,3,15
+llm30,baseline_densenet121.onnx,Lung Lesion,30,0.5,0,0,0,30
+llm30,baseline_densenet121.onnx,Edema,30,0.5,3,2,1,24
+llm30,baseline_densenet121.onnx,Consolidation,30,0.1,3,0,0,27
+llm30,baseline_densenet121.onnx,Pneumonia,30,0.1,0,2,2,26
+llm30,baseline_densenet121.onnx,Atelectasis,30,0.3,5,0,3,22
+llm30,baseline_densenet121.onnx,Pneumothorax,30,0.38,1,0,2,27
+llm30,baseline_densenet121.onnx,Pleural Effusion,30,0.5,3,0,0,27
+llm30,baseline_densenet121.onnx,Pleural Other,30,0.5,0,0,0,30
+llm30,baseline_densenet121.onnx,Fracture,30,0.5,0,0,0,30
+llm30,baseline_densenet121.onnx,Support Devices,30,0.3,8,3,1,18
+llm30,structured_60.onnx,No Finding,30,0.36,9,7,0,14
+llm30,structured_60.onnx,Enlarged Cardiomediastinum,30,0.1,0,0,9,21
+llm30,structured_60.onnx,Cardiomegaly,30,0.1,3,2,3,22
+llm30,structured_60.onnx,Lung Opacity,30,0.36,9,1,5,15
+llm30,structured_60.onnx,Lung Lesion,30,0.5,0,0,0,30
+llm30,structured_60.onnx,Edema,30,0.46,3,0,1,26
+llm30,structured_60.onnx,Consolidation,30,0.1,3,0,0,27
+llm30,structured_60.onnx,Pneumonia,30,0.12,0,1,2,27
+llm30,structured_60.onnx,Atelectasis,30,0.28,4,1,4,21
+llm30,structured_60.onnx,Pneumothorax,30,0.12,0,2,3,25
+llm30,structured_60.onnx,Pleural Effusion,30,0.48,1,0,2,27
+llm30,structured_60.onnx,Pleural Other,30,0.5,0,0,0,30
+llm30,structured_60.onnx,Fracture,30,0.5,0,0,0,30
+llm30,structured_60.onnx,Support Devices,30,0.38,7,2,2,19

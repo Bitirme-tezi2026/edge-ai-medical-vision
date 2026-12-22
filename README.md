@@ -48,7 +48,7 @@ Accuracy: CheXpert-5 AUROC 0.8802 → 0.8846 (Δ +0.0044, bootstrap p = 0.51). T
 **Phase 3 v2: FastAPI end to end** (`results/e2e_summary_*_v2_*.csv`, 234 requests per scenario, 202 frontal / 32
 lateral, 0 failed requests in all 18 core scenarios)
 
-| Server p50 (ms), baseline → s60 | RTX 3080 (localhost) | DGX Spark | Raspberry Pi 4 |
+| Server p50 (ms), baseline → s60 | RTX 3080 | DGX Spark | Raspberry Pi 4 |
 |---|---|---|---|
 | Standard | 12.53 → 12.71 (0.99×) | 4.87 → 3.88 (1.26×) | 383.97 → 110.59 (**3.47×**) |
 | Grad-CAM, text bridge | 75.84 → 79.55 | 27.62 → 27.20 | 2799.56 → 1058.01 (**2.65×**) |
@@ -58,6 +58,9 @@ lateral, 0 failed requests in all 18 core scenarios)
 
 Grad-CAM for `structured_60` uses the matched PyTorch twin `structured_60_full.pth`. On the Raspberry Pi 4 all 14 thermal log entries show
 `throttled=0x0` (max 74.0 °C, `results/rpi4_thermal_log.txt`).
+
+On all three devices the client ran on the same machine as the server (the Raspberry Pi was only controlled over SSH).
+`network_overhead_ms` is therefore local HTTP transfer time and says nothing about a real hospital network or Wi-Fi.
 
 **Phase 3 v3: local LLM reports** (`results/e2e_summary_dgxspark_e2e_v3_llm_text_structured60.csv`, `qwen3.5:9b`, 10 warm-up +
 30 measured requests, 23 frontal / 7 lateral)
@@ -81,8 +84,24 @@ Grad-CAM for `structured_60` uses the matched PyTorch twin `structured_60_full.p
   predictions are identical. The committed v2 and v3 results were recorded with the old selection. The two
   affected reports were regenerated on the DGX Spark (`results/dgxspark_llm_responses_v3_camfix.jsonl`): both pass the rule checks,
   and the `patient64562` report no longer places Pneumothorax in the Grad-CAM region. They are not part of the 30-report statistics.
+- **The reports inherit the classifier's errors.** The LLM never sees the X-ray. See the error analysis below.
 - **Do not cite the older LLM run.** The reports of `dgxspark_e2e_v2_llm_text_structured60` were empty: its 2500-token limit was used up
   by reasoning tokens. The API now uses `LLM_MAX_TOKENS` (default 8000) and reports empty or truncated text as `unavailable`.
+
+**Where do missed findings and false alarms come from?** (`results/error_analysis.csv`, model findings vs. dataset labels, "No
+Finding" excluded, each model at its own in-sample Optimal-F1 thresholds)
+
+| Images | Model | Correct | Missed | False alarms | Sensitivity | Precision |
+|---|---|---|---|---|---|---|
+| 30 with LLM reports | Baseline | 38 | 23 | 9 | 62.3% | 80.9% |
+| 30 with LLM reports | structured_60 | 30 | 31 | 9 | 49.2% | 76.9% |
+| All 234 | Baseline | 422 | 231 | 152 | 64.6% | 73.5% |
+| All 234 | structured_60 | 408 | 245 | 144 | 62.5% | 73.9% |
+
+- Most errors exist before pruning. Pruning adds 8 missed findings on the 30 images and 14 on all 234.
+- Enlarged Cardiomediastinum alone accounts for 103 of the 245 missed findings. Its AUROC is close to
+  chance even in the baseline (0.504), so a lower threshold would not make the model better at recognising it.
+- The 30 images are the first 30 of `valid.csv`, not a random sample. Do not use them as an accuracy estimate.
 
 ## Pipeline
 
@@ -108,6 +127,10 @@ deterministic anatomical zone string (about 2 KB per response). Example: `bilate
 alt zon (bazal); sol hemitoraks (radyolojik sol), üst zon (apikal) (yüksek aktivasyon alanı: %7.8)`. A text-only LLM
 can use that string directly (`/predict?include_gradcam=true&gradcam_format=text`).
 
+`gradcam_format` only changes what the **client** receives. The heatmap image is for the clinician and is never sent to the LLM; in
+both modes the LLM gets the findings and the zone text. All LLM reports were generated in text mode, so there is no image-vs-text
+comparison of report quality, and the effect of the zone text on hallucinations has not been measured.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -122,7 +145,7 @@ can use that string directly (`/predict?include_gradcam=true&gradcam_format=text
 | `train.py`, `evaluate.py`, `evaluate_all.py`, `predict.py`, `gradcam.py` | Training, evaluation, single-image CLI tools. |
 | `benchmark_onnx.py`, `benchmark_phase2.py`, `benchmark_e2e.py` | Phase 1, 2 and 3 latency benchmarks. |
 | `api/api.py`, `api/static/index.html` | FastAPI clinical inference service and web UI. |
-| `scripts/` | Statistical evaluation, ONNX parity, Grad-CAM agreement, LLM report validator. |
+| `scripts/` | Statistical evaluation, ONNX parity, Grad-CAM agreement, error analysis, LLM report validator. |
 | `results/` | Committed thesis results (CSV/JSON). Never overwrite them with throwaway runs: use a new `--tag`. |
 | `docs/` | Static results dashboard (GitHub Pages), built from `results/` by `docs/build.py`. |
 
@@ -188,6 +211,7 @@ python evaluate.py --model-path weights/structured_60.onnx --output-json results
 python evaluate_all.py                                   # all weights/*.onnx -> accuracy_summary.csv, per_class_auroc.csv
 python scripts/statistical_eval.py --output-dir results/stats        # bootstrap CI, DeLong, ECE (no retraining)
 python scripts/verify_onnx_parity.py --num-images 50                 # PyTorch vs ONNX max |Δlogit|, |Δprob|
+python scripts/error_analysis.py --output results/error_analysis_<new>.csv   # missed findings / false alarms, baseline vs s60
 python scripts/eval_cam_agreement.py --pruned-ckpt weights/structured_60_full.pth \
        --output results/cam_agreement_structured60.csv               # baseline vs pruned Grad-CAM IoU (202 frontal)
 

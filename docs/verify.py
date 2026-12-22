@@ -129,6 +129,20 @@ fix = [json.loads(line) for line in open(os.path.join(RES, "dgxspark_llm_respons
 assert {r["image"] for r in fix} == {i for i, r in L3.items() if r in pos and not r["predictions"][r["focus_disease_gradcam"]]["detected"]}
 assert all(r["result"]["predictions"] == L3[r["image"]]["predictions"]
            and r["result"]["predictions"][r["result"]["focus_disease_gradcam"]]["detected"] for r in fix)
+# Hata analizi: toplamlar CSV'den, 30 görüntünün model tarafı ayrıca ham v3 kayıtlarından yeniden sayılır
+ea = rows(os.path.join(RES, "error_analysis.csv"))
+assert len(ea) == 2 * 2 * 14
+for scope, models in D["errors"].items():
+    for m, e in models.items():
+        sub = [r for r in ea if r["scope"] == scope and r["model"] == m and r["class"] != "No Finding"]
+        for k in ("tp", "fp", "fn"):
+            cmp(f"err {scope} {m} {k}", e[k], str(sum(int(r[k]) for r in sub)))
+        cmp(f"err {scope} {m} ecm", e["fn_ecm"], next(r["fn"] for r in sub if r["class"] == "Enlarged Cardiomediastinum"))
+        cmp(f"err {scope} {m} n", e["images"], str({"all": 234, "llm30": len(L3)}[scope]))
+for r in ea:
+    assert sum(int(r[k]) for k in ("tp", "fp", "fn", "tn")) == int(r["images"]), r
+    if r["scope"] == "llm30" and r["model"] == "structured_60.onnx":
+        cmp(f"err llm30 detected {r['class']}", sum(x["predictions"][r["class"]]["detected"] for x in L3.values()), str(int(r["tp"]) + int(r["fp"])))
 # headline numbers quoted in hard-coded prose
 acc = {x["model"]: x for x in D["accuracy"]}
 print("size reduction %.1f%%" % ((1 - acc["structured_60.onnx"]["size_mb"] / acc["baseline_densenet121.onnx"]["size_mb"]) * 100))
