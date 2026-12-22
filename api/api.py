@@ -337,9 +337,10 @@ async def predict_xray(
     if len(contents) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail=f"Görsel boyutu {MAX_UPLOAD_MB:.0f} MB sınırını aşıyor.")
     try:
-        pil_img = Image.open(io.BytesIO(contents)).convert("RGB")
+        # Yalnızca JPEG/PNG çözücüleri denenir: içerik türü istemcinin beyanıdır, güvenilmez
+        pil_img = Image.open(io.BytesIO(contents), formats=("JPEG", "PNG")).convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
-        raise HTTPException(status_code=400, detail="Görsel çözümlenemedi; desteklenen bir görüntü dosyası yükleyin.")
+        raise HTTPException(status_code=400, detail="Görsel çözümlenemedi; geçerli bir JPEG veya PNG dosyası yükleyin.")
     resolved_view = infer_view(file.filename, view)
 
     try:
@@ -399,7 +400,12 @@ async def predict_xray(
 
         gradcam_context = None
         if include_gradcam:
-            cam_disease = target_disease if (target_disease in CHEXPERT_14_CLASSES) else ranked_findings[0]["class"]
+            # Öncelik: istenen sınıf > eşiği aşan en olası bulgu > (bulgu yoksa) en yüksek ham olasılık.
+            # Eşikler sınıfa özgü olduğundan en yüksek ham olasılıklı sınıf eşiğini aşmamış olabilir.
+            if target_disease in CHEXPERT_14_CLASSES:
+                cam_disease = target_disease
+            else:
+                cam_disease = (detected_findings or ranked_findings)[0]["class"]
             cam_idx = CHEXPERT_14_CLASSES.index(cam_disease)
 
             t_cam0 = time.perf_counter()
