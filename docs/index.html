@@ -357,6 +357,13 @@
   <h3 class="mt-8 font-semibold text-lg">Sınıf düzeyinde etki: ortalama metriklerin gizledikleri</h3>
   <div class="mt-3 grid md:grid-cols-3 gap-4 text-sm" id="classCallouts"></div>
 
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="hastalik-tablosu">
+    <h3 class="font-semibold">Hastalık bazında sonuç: temel model ↔ yapısal %60</h3>
+    <p class="text-xs text-slate-500 dark:text-slate-400">p değerine göre sıralı · Kaynak: results/stats/per_class.csv, results/per_class_auroc.csv</p>
+    <div class="overflow-x-auto"><table class="mt-3 w-full text-sm num" id="clsStatsTable"></table></div>
+    <div class="mt-4 grid md:grid-cols-2 gap-4 text-sm leading-relaxed" id="clsStatsNote"></div>
+  </div>
+
   <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto">
     <h3 class="font-semibold">Duyarlılık analizi: az örnekli iki sınıf çıkarıldığında ortalama AUROC sıralaması</h3>
     <table class="mt-3 w-full text-sm num" id="sensTable"></table>
@@ -962,6 +969,40 @@ function renderClassInsights() {
   document.getElementById('sensNote').innerHTML = `Yalnızca iki sınıf çıkarıldığında sıralama belirgin biçimde değişir: yapısal olmayan %40 ${rAll(u40.m)}. sıradan ${rEx(u40.m)}. sıraya, yapısal %40 ise ${rAll(s40.m)}. sıradan ${rEx(s40.m)}. sıraya geçer. Bu nedenle ortalama AUROC'taki küçük farklar istatistiksel olarak sağlam değildir; CheXpert-5 ve sınıf bazlı sonuçlarla birlikte yorumlanmalıdır. Değerler results/per_class_auroc.csv'den hesaplanmıştır (13 sınıf ortalaması accuracy_summary.csv ile aynıdır).`;
 }
 
+// Hastalık bazında tablo: pozitif sayısı, AUROC farkı ve DeLong p (structured_60 vs temel)
+function renderClassStats() {
+  const base = DATA.per_class['baseline_densenet121.onnx'], none = v => v === null || v === undefined;
+  const rows = DATA.stats.per_class.map(r => ({ ...r, b: base[r.class], d: none(r.auroc) ? null : r.auroc - base[r.class], p: none(r.delong_p_vs_baseline) ? null : r.delong_p_vs_baseline }))
+    .sort((a, b) => (a.p === null) - (b.p === null) || a.p - b.p || b.positives - a.positives);
+  const tested = rows.filter(r => r.p !== null), bonf = 0.05 / tested.length, kept = tested.filter(r => r.p < bonf);
+  const few = r => r.low_support ? ', az örnek' : '';
+  const verdict = r => r.positives === 0 ? 'Hesaplanamaz: pozitif örnek yok'
+    : r.p === null ? `Yorumlanamaz: yalnızca ${r.positives} pozitif`
+    : r.p < 0.05 ? `<strong class="${r.d < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">${r.d < 0 ? 'Düşüş' : 'Artış'}</strong> (p &lt; 0,05${few(r)})`
+    : `Anlamlı fark yok${few(r)}`;
+  document.getElementById('clsStatsTable').innerHTML = `
+    <thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr>
+      <th class="py-2 pr-3">Hastalık / bulgu</th><th class="py-2 pr-3 text-right">Pozitif</th><th class="py-2 pr-3 text-right">Temel</th><th class="py-2 pr-3 text-right">Yapısal %60</th>
+      <th class="py-2 pr-3 text-right">Fark</th><th class="py-2 pr-3 text-right">p (DeLong)</th><th class="py-2 pl-3">Yorum</th></tr></thead>
+    <tbody>${rows.map(r => `<tr class="border-b border-slate-100 dark:border-ink-800">
+      <td class="py-1.5 pr-3">${esc(cn(r.class))}</td><td class="py-1.5 pr-3 text-right">${r.positives}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.b, 3)}</td><td class="py-1.5 pr-3 text-right">${fmt(r.auroc, 3)}</td>
+      <td class="py-1.5 pr-3 text-right">${r.d > 0 ? '+' : ''}${fmt(r.d, 3)}</td><td class="py-1.5 pr-3 text-right">${fmt(r.p, 3)}</td>
+      <td class="py-1.5 pl-3">${verdict(r)}</td></tr>`).join('')}</tbody>`;
+  const ptx = rows.find(r => r.class === 'Pneumothorax');
+  document.getElementById('clsStatsNote').innerHTML = `
+    <div class="rounded-xl border border-slate-200 dark:border-ink-800 p-4"><div class="font-bold">p değeri nasıl okunur?</div>
+      <p class="mt-2">p, iki model gerçekte eşit olsaydı en az bu kadar büyük bir farkın yalnızca şans eseri görülme olasılığıdır. Küçük p, farkı şansla açıklamanın zor olduğunu gösterir. Büyük p ise modellerin eşit olduğunu kanıtlamaz; yalnızca fark gösterilememiştir.</p>
+      <p class="mt-2">Burada ${tested.length} sınıf ayrı ayrı sınandı ve p değerleri düzeltilmedi. Çok sayıda testte birinin şans eseri küçük çıkma olasılığı artar. Bonferroni düzeltmesinde (sınır ${fmt(bonf, 4)}) ${kept.length ? `yalnızca şunlar anlamlı kalır: ${kept.map(r => esc(TR_CLASS[r.class])).join(', ')}` : 'hiçbir sınıftaki fark anlamlı kalmaz'}.</p></div>
+    <div class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-900/10 p-4"><div class="font-bold">Pnömotoraks neden düşmüş olabilir?</div>
+      <ul class="mt-2 list-disc pl-5 space-y-1">
+        <li><strong>Az örnek:</strong> Yalnızca ${ptx.positives} pozitif görüntü var; birkaç görüntü sonucu belirgin biçimde değiştirebilir.</li>
+        <li><strong>Budama:</strong> Bu bulgu için önemli kanallar çıkarılmış olabilir.</li>
+        <li><strong>Ek eğitim:</strong> Budanan modeller 2 epoch fazla eğitildi, temel model eğitilmedi.</li>
+      </ul>
+      <p class="mt-2">Bu olasılıklar ayrı ayrı sınanmadı. Sonuç ciddiye alınması gereken bir uyarıdır, kesin kanıt değildir; daha çok pnömotoraks örneği içeren ayrı bir test kümesiyle doğrulanmalıdır.</p></div>`;
+}
+
 /* ======================= 4. DONANIM ======================= */
 function renderCross() {
   mk('chCross', {
@@ -1202,7 +1243,7 @@ function renderValidation() {
     <ul class="mt-3 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc pl-5">
       <li>CheXpert-5 AUROC farkı (structured_60 − temel): <strong class="num">${s60.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(s60.chexpert5_delta_vs_baseline, 4)}</strong>, %95 GA [${fmt(s60.chexpert5_delta_ci_lo, 3)}; ${fmt(s60.chexpert5_delta_ci_hi, 3)}], p = ${fmt(s60.chexpert5_boot_p, 2)}</li>
       <li>13 sınıf ortalaması farkı: <strong class="num">${fmt(s60.mean13_delta_vs_baseline, 4)}</strong>, %95 GA [${fmt(s60.mean13_delta_ci_lo, 3)}; ${fmt(s60.mean13_delta_ci_hi, 3)}], p = ${fmt(s60.mean13_boot_p, 2)}</li>
-      <li>Sınıf düzeyinde istisna: Pnömotoraks DeLong p = <strong class="num">${fmt(ptx.delong_p_vs_baseline, 4)}</strong> (${ptx.positives} pozitif; anlamlı düşüş)</li>
+      <li>Sınıf düzeyinde istisna: Pnömotoraks DeLong p = <strong class="num">${fmt(ptx.delong_p_vs_baseline, 4)}</strong> (${ptx.positives} pozitif; düzeltilmemiş p ile anlamlı düşüş, <a class="underline" href="#hastalik-tablosu">hastalık tablosu</a>)</li>
       <li>Kalibrasyon (CheXpert-5 ort. ECE): ${fmt(s60.chexpert5_mean_ece, 4)}</li>
     </ul>
     <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">${s60.n_boot} tekrarlı hasta düzeyinde bootstrap (${s60.n_patients} hasta). Ayrıntılı tablo: <a class="underline" href="#faz1">Faz 1 · İstatistiksel anlamlılık</a>. Kaynak: results/stats/</p>`;
@@ -1362,7 +1403,7 @@ function renderCase() {
 /* ======================= BAŞLAT ======================= */
 function renderCharts() { chartDefaults(); renderP1(); renderCross(); renderPareto(); renderP2(); renderP3(); renderValidation(); }
 function init() {
-  renderKPIs(); renderStep(); renderBridge(); renderPerClass(); renderStats(); renderP3Static(); renderCaseTabs(); renderCase();
+  renderKPIs(); renderStep(); renderBridge(); renderPerClass(); renderStats(); renderClassStats(); renderP3Static(); renderCaseTabs(); renderCase();
   const ep = d => [...new Set(DATA.offline[d].map(r => r.provider))].join(', ');
   document.getElementById('epDesk').textContent = `${ep('desktop_cpu')} (CPU) · ${ep('rtx3080')} (GPU)`;
   document.getElementById('epRpi').textContent = ep('rpi4');
