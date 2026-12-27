@@ -1,0 +1,15 @@
+model,class,threshold,calibrated,tp,fp,fn,tn,sensitivity,specificity,precision,f1
+structured_60.onnx,No Finding,0.36,True,86,96,23,463,0.789,0.8283,0.4725,0.5911
+structured_60.onnx,Enlarged Cardiomediastinum,0.1,True,14,6,284,364,0.047,0.9838,0.7,0.0881
+structured_60.onnx,Cardiomegaly,0.1,True,114,67,61,426,0.6514,0.8641,0.6298,0.6404
+structured_60.onnx,Lung Opacity,0.36,True,253,58,57,300,0.8161,0.838,0.8135,0.8148
+structured_60.onnx,Lung Lesion,0.5,False,0,0,14,654,0.0,1.0,,0.0
+structured_60.onnx,Edema,0.46,True,59,46,26,537,0.6941,0.9211,0.5619,0.6211
+structured_60.onnx,Consolidation,0.1,True,16,39,19,594,0.4571,0.9384,0.2909,0.3556
+structured_60.onnx,Pneumonia,0.12,True,2,2,12,652,0.1429,0.9969,0.5,0.2222
+structured_60.onnx,Atelectasis,0.28,True,146,131,32,359,0.8202,0.7327,0.5271,0.6418
+structured_60.onnx,Pneumothorax,0.12,True,7,56,3,602,0.7,0.9149,0.1111,0.1918
+structured_60.onnx,Pleural Effusion,0.48,True,98,60,22,488,0.8167,0.8905,0.6203,0.705
+structured_60.onnx,Pleural Other,0.5,False,0,0,8,660,0.0,1.0,,0.0
+structured_60.onnx,Fracture,0.5,False,0,1,6,661,0.0,0.9985,0.0,0.0
+structured_60.onnx,Support Devices,0.38,True,264,24,51,329,0.8381,0.932,0.9167,0.8756

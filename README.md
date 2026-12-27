@@ -31,6 +31,28 @@ Baseline `baseline_densenet121.onnx` (26.98 MB) vs. structured 60% pruning `stru
 All latencies are batch 1, p50, in ms. See the [methodology notes](#methodology-notes-read-before-citing-numbers) before
 citing them.
 
+**Independent test set** (`results/external_test/`): the official CheXpert test set, 500 patients and 668 images labelled by
+radiologists, none of them in the training or validation data. Questions and rules were fixed before the results were seen.
+Models and thresholds were not tuned on it.
+
+| Question | Baseline | structured_60 | Difference [95% CI] | p |
+|---|---|---|---|---|
+| **CheXpert-5 mean AUROC (primary)** | 0.904 | 0.895 | −0.009 [−0.019, +0.002] | 0.114 (bootstrap) |
+| **Pneumothorax AUROC (pre-specified, 10 positives)** | 0.982 | 0.936 | −0.046 [−0.083, −0.015] | 0.0045 (DeLong) |
+| Grad-CAM vs. radiologist marks, mean IoU over 10 findings | 0.170 | 0.131 | −0.039 [−0.049, −0.030] | – |
+| Grad-CAM peak inside the mark (random point: 9%) | 28% | 23% | −5.1 points [−9.2, −0.5] | – |
+
+- No significant CheXpert-5 difference was found, but this does not prove that nothing was lost. On the validation set the difference
+  was +0.004.
+- The Pneumothorax drop seen on the validation set (0.916 → 0.717) appears again, smaller. With only 10 positives its size is uncertain.
+- Pleural Effusion (−0.014, p = 0.010) and Support Devices (−0.013, p = 0.011) are exploratory and do not survive a Bonferroni
+  correction over the 13 other classes.
+- Localization is weak in both models and worse after pruning. **Do not use the heatmap as proof of where a finding is.** On frontal
+  images alone the peak-hit difference is inconclusive.
+- The test set also comes from Stanford, so it says nothing about other hospitals. Only the baseline and structured_60 were tested.
+
+All other accuracy numbers in this README are from the validation set unless stated otherwise.
+
 **Phase 1: offline inference** (`results/offline_benchmark_*.csv`, 234 validation images)
 
 | Metric | RTX 3080 (CUDA) | Desktop CPU | DGX Spark (CUDA) | Raspberry Pi 4 |
@@ -218,6 +240,11 @@ weights/unstructured_{20,40,60}.pth       # state_dict
 If the weights are published as a release asset, check the CheXpert Research Use Agreement first, because it governs
 derived models.
 
+**Independent test set (optional).** Images, labels and radiologist segmentations come from
+[CheXlocalize](https://github.com/rajpurkarlab/cheXlocalize) (Stanford AIMI, registration required). `--ext-root` is the folder that
+contains `CheXpert/` and `CheXlocalize/`. The data is licensed: do not commit images, labels or per-image results. Please cite
+Saporta et al., *Nature Machine Intelligence* 4, 867–878 (2022), <https://doi.org/10.1038/s42256-022-00536-x>.
+
 ## Runbook
 
 ```bash
@@ -233,6 +260,11 @@ python scripts/verify_onnx_parity.py --num-images 50                 # PyTorch v
 python scripts/error_analysis.py --output results/error_analysis_<new>.csv   # missed findings / false alarms, baseline vs s60
 python scripts/eval_cam_agreement.py --pruned-ckpt weights/structured_60_full.pth \
        --output results/cam_agreement_structured60.csv               # baseline vs pruned Grad-CAM IoU (202 frontal)
+
+# Independent test set (CheXlocalize download, see "Data and weights"); refuses to overwrite existing results
+python scripts/external_test_eval.py --stage parity --ext-root <chexlocalize_root> --output-dir results/<new>   # image-size check
+python scripts/external_test_eval.py --stage test --ext-root <chexlocalize_root> --output-dir results/<new>     # AUROC, fixed thresholds
+python scripts/external_test_eval.py --stage cam --ext-root <chexlocalize_root> --output-dir results/<new>      # Grad-CAM vs. radiologists
 
 # --- Phase 1: pure inference (each model in an isolated subprocess, peak RSS) ---
 python benchmark_onnx.py --device cpu --threads 4 --tag rpi4_v2
@@ -283,9 +315,11 @@ Endpoints:
 
 ## Methodology notes (read before citing numbers)
 
-1. **No separate held-out test set.** The official 234-image `valid.csv` (200 patients) is used for checkpoint selection
-   (validation loss), threshold calibration and reporting. **Optimal F1 is therefore an in-sample "oracle" upper bound.**
-   AUROC is threshold-free and less affected, but checkpoint selection still used the same images.
+1. **The validation set has several uses.** The official 234-image `valid.csv` (200 patients) is used for checkpoint selection
+   (validation loss), threshold calibration and most reporting. **Optimal F1 on it is therefore an in-sample "oracle" upper bound.**
+   AUROC is threshold-free and less affected. The baseline and structured_60 were also evaluated on the independent test set. Its
+   images are larger than the CheXpert-small ones: on the 234 validation images the two sizes changed CheXpert-5 AUROC by at most
+   0.002, but single probabilities by up to 0.50 (`results/external_test/parity.csv`).
 2. **Primary accuracy metric: CheXpert-5 mean AUROC** (Atelectasis, Cardiomegaly, Consolidation, Edema, Pleural Effusion).
    The 13-class mean includes Lung Lesion and Pleural Other (1 positive each), so it is noisy. Fracture has 0 positives
    and is undefined. Always report the **patient-level bootstrap 95% CI** and paired **DeLong** tests from

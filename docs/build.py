@@ -88,6 +88,16 @@ data["stats"] = {
     "per_class": [r for r in read(os.path.join(RES, "stats", "per_class.csv")) if r["model"] == "structured_60.onnx"],
 }
 
+# Bağımsız test kümesi (scripts/external_test_eval.py çıktıları)
+EXT = os.path.join(RES, "external_test")
+data["external"] = {
+    "parity": read(os.path.join(EXT, "parity.csv")),
+    "summary": read(os.path.join(EXT, "stats_summary.csv")),
+    "per_class": read(os.path.join(EXT, "per_class.csv")),
+    "thresholds": read(os.path.join(EXT, "fixed_thresholds.csv")),
+    "cam": read(os.path.join(EXT, "cam_vs_radiologist.csv")),
+}
+
 
 def parse_thermal(path):
     """'[22:07:36] [ETIKET] temp=45.2'C | throttled=0x0' satırlarını ayrıştırır."""

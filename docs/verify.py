@@ -78,6 +78,15 @@ for r in s60_pc:
     e = next(x for x in D["stats"]["per_class"] if x["class"] == r["class"])
     for k, v in r.items():
         cmp(f"stats_pc {r['class']} {k}", e[k], v)
+# bağımsız test kümesi (scripts/external_test_eval.py)
+for part, fname in (("parity", "parity"), ("summary", "stats_summary"), ("per_class", "per_class"),
+                    ("thresholds", "fixed_thresholds"), ("cam", "cam_vs_radiologist")):
+    ext = rows(os.path.join(RES, "external_test", f"{fname}.csv"))
+    assert len(ext) == len(D["external"][part]), f"external {part} satır sayısı"
+    for i, (r, e) in enumerate(zip(ext, D["external"][part])):
+        assert set(r) == set(e), f"external {part} sütunları"
+        for k, v in r.items():
+            cmp(f"external {part} {i} {k}", e[k], v)
 # termal log (ham satırlarla bire bir)
 th_lines = [ln.strip() for ln in open(os.path.join(RES, "rpi4_thermal_log.txt"), encoding="utf-8") if ln.strip()]
 assert len(th_lines) == len(D["thermal"]), ("thermal", len(th_lines), len(D["thermal"]))

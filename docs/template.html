@@ -76,11 +76,12 @@
 <nav class="sticky top-0 z-40 backdrop-blur bg-white/80 dark:bg-ink-950/80 border-b border-slate-200 dark:border-ink-800">
   <div class="max-w-7xl mx-auto px-4 h-14 flex items-center gap-4">
     <a href="#hero" class="font-bold tracking-tight whitespace-nowrap">CheXpert<span class="text-sky-600 dark:text-sky-400">-EdgeAI</span></a>
-    <div class="hidden xl:flex gap-1 text-sm whitespace-nowrap text-slate-600 dark:text-slate-400">
+    <div class="hidden xl:flex 2xl:gap-1 text-sm whitespace-nowrap text-slate-600 dark:text-slate-400">
       <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#bulgular">Bulgular</a>
       <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yontem">Yöntem</a>
       <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#mimari">Mimari</a>
       <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1 · Budama</a>
+      <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#test-kumesi">Test</a>
       <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım</a>
       <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz2">Faz 2 · Yerel</a>
       <a class="px-1 2xl:px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
@@ -100,6 +101,7 @@
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#yontem">Yöntem</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#mimari">Mimari</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz1">Faz 1 · Budama</a>
+      <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#test-kumesi">Test</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#donanim">Donanım</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz2">Faz 2 · Yerel</a>
       <a class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-ink-800" href="#faz3">Faz 3 · API</a>
@@ -182,8 +184,8 @@
   </div>
 
   <div class="mt-4 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-5 text-sm leading-relaxed">
-    <div class="font-bold">⚠️ Metodolojik sınırlılık: ayrı bir test kümesi yok</div>
-    <p class="mt-2">Doğrulama kümesi üç amaçla birlikte kullanılmıştır: (1) en iyi ağırlığın seçimi (en düşük doğrulama kaybı), (2) öğrenme oranı planlaması (ReduceLROnPlateau) ve (3) sınıf bazlı Optimal-F1 eşiklerinin seçimi. Metrikler de aynı küme üzerinde raporlandığından <strong>Optimal F1 değerleri iyimserdir</strong>; AUROC da daha az ölçüde etkilenir. Makale aşaması için eşiklerin ayrı bir kalibrasyon bölmesinde seçilmesi ve sonuçların bağımsız bir test kümesinde raporlanması önerilir.</p>
+    <div class="font-bold">⚠️ Metodolojik sınırlılık: doğrulama kümesi birden çok amaçla kullanıldı</div>
+    <p class="mt-2">Doğrulama kümesi üç amaçla birlikte kullanılmıştır: (1) en iyi ağırlığın seçimi (en düşük doğrulama kaybı), (2) öğrenme oranı planlaması (ReduceLROnPlateau) ve (3) sınıf bazlı Optimal-F1 eşiklerinin seçimi. Metrikler de aynı küme üzerinde raporlandığından <strong>Optimal F1 değerleri iyimserdir</strong>; AUROC da daha az ölçüde etkilenir. Bu nedenle temel model ve structured_60 ayrıca <a class="underline" href="#test-kumesi">bağımsız test kümesinde</a> sınandı. Sayfanın diğer bölümlerindeki doğruluk değerleri, aksi belirtilmedikçe doğrulama kümesine aittir.</p>
   </div>
 
   <h3 class="mt-8 font-semibold text-lg">Test donanımı</h3>
@@ -377,6 +379,27 @@
   </details>
 </section>
 
+<!-- ============ BAĞIMSIZ TEST ============ -->
+<section id="test-kumesi" class="py-10 border-t border-slate-200 dark:border-ink-800">
+  <h2 class="text-2xl font-bold tracking-tight">Bağımsız Test Kümesi</h2>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl" id="extIntro"></p>
+  <div class="mt-5 grid md:grid-cols-3 gap-4" id="extCards"></div>
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+    <h3 class="font-semibold">Hastalık bazında test sonucu: temel model ↔ yapısal %60</h3>
+    <p class="text-xs text-slate-500 dark:text-slate-400">p değerine göre sıralı · Kaynak: results/external_test/per_class.csv</p>
+    <div class="overflow-x-auto"><table class="mt-3 w-full text-sm num" id="extTable"></table></div>
+    <p class="mt-3 text-sm text-slate-600 dark:text-slate-300" id="extNote"></p>
+  </div>
+  <div class="mt-5 card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
+    <h3 class="font-semibold">Isı haritası radyoloğun işaretlediği yere bakıyor mu?</h3>
+    <p class="text-xs text-slate-500 dark:text-slate-400">Kaynak: results/external_test/cam_vs_radiologist.csv</p>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300" id="extCamIntro"></p>
+    <div class="overflow-x-auto"><table class="mt-3 w-full text-sm num" id="extCamTable"></table></div>
+    <p class="mt-3 text-sm text-slate-600 dark:text-slate-300" id="extCamNote"></p>
+  </div>
+  <div class="mt-5 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 p-5 text-sm leading-relaxed" id="extLimits"></div>
+</section>
+
 <!-- ============ 4. DONANIM & PARETO ============ -->
 <section id="donanim" class="py-10 border-t border-slate-200 dark:border-ink-800">
   <h2 class="text-2xl font-bold tracking-tight">Donanımlar Arası Karşılaştırma ve Pareto Analizi</h2>
@@ -475,7 +498,7 @@
 <!-- ============ DOĞRULAMA & GÜVENCE ============ -->
 <section id="dogrulama" class="py-10 border-t border-slate-200 dark:border-ink-800">
   <h2 class="text-2xl font-bold tracking-tight">Doğrulama &amp; Güvence Metrikleri</h2>
-  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Sonuçların güvenilirliği altı betikle incelenir (<code class="font-mono text-sm">scripts/</code>). Her kart, kanıtın hangi betikten ve hangi sonuç dosyasından geldiğini belirtir.</p>
+  <p class="mt-2 text-slate-600 dark:text-slate-400 max-w-3xl">Bu bölümdeki kartlar altı betiğe dayanır (<code class="font-mono text-sm">scripts/</code>); bağımsız test sonuçları <a class="underline" href="#test-kumesi">ayrı bölümdedir</a>. Her kart, kanıtın hangi betikten ve hangi sonuç dosyasından geldiğini belirtir.</p>
   <div class="mt-5 grid lg:grid-cols-2 gap-5">
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 overflow-x-auto" id="vParity"></div>
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5" id="vCam"></div>
@@ -570,6 +593,7 @@
     <li id="kaynak-4" class="scroll-mt-28">Fang, G., Ma, X., Song, M., Bi Mi, M., Wang, X. (2023). <em>DepGraph: Towards Any Structural Pruning.</em> IEEE/CVF CVPR, 16091–16101. <a class="underline break-all" href="https://doi.org/10.1109/CVPR52729.2023.01544">doi:10.1109/CVPR52729.2023.01544</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: Yapısal budamada kullanılan torch-pruning kütüphanesi</div></li>
     <li id="kaynak-5" class="scroll-mt-28">DeLong, E. R., DeLong, D. M., Clarke-Pearson, D. L. (1988). <em>Comparing the Areas under Two or More Correlated Receiver Operating Characteristic Curves: A Nonparametric Approach.</em> Biometrics, 44(3), 837–845. <a class="underline break-all" href="https://doi.org/10.2307/2531595">doi:10.2307/2531595</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: AUROC farkının sınanması</div></li>
     <li id="kaynak-6" class="scroll-mt-28">McNemar, Q. (1947). <em>Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages.</em> Psychometrika, 12(2), 153–157. <a class="underline break-all" href="https://doi.org/10.1007/BF02295996">doi:10.1007/BF02295996</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: Metin köprüsü deneyindeki eşleştirilmiş test</div></li>
+    <li id="kaynak-7" class="scroll-mt-28">Saporta, A., Gui, X., Agrawal, A. ve ark. (2022). <em>Benchmarking Saliency Methods for Chest X-ray Interpretation.</em> Nature Machine Intelligence, 4, 867–878. <a class="underline break-all" href="https://doi.org/10.1038/s42256-022-00536-x">doi:10.1038/s42256-022-00536-x</a><div class="text-xs text-slate-500 dark:text-slate-400">Bu çalışmadaki yeri: CheXlocalize; test kümesi görüntüleri, etiketleri ve radyolog işaretleri</div></li>
   </ol>
 </section>
 
@@ -580,10 +604,10 @@
     <li>Faz 3 v2 sunucu süresi (<code class="font-mono">total_server_ms</code>) Grad-CAM, kodlama ve LLM adımlarını kapsar; “istemci − sunucu” farkı yerel HTTP aktarım süresidir: üç donanımda da istemci sunucuyla aynı cihazda çalıştığından hastane ağı veya Wi-Fi gecikmesi ölçülmemiştir. Bu sayfa v2 ölçümlerini, LLM senaryosu için v3 ölçümünü kullanır (v1 dosyaları Grad-CAM/LLM süresini ağ süresine saydığı için karşılaştırılamaz).</li>
     <li>Bellek: izole alt süreç tepe belleği; Linux'ta <code class="font-mono">/proc/self/status VmHWM</code>, Windows'ta <code class="font-mono">peak_wset</code>. CUDA cihazlarında host RAM, CUDA bağlamı ve cuDNN kütüphanelerinin ayak izinden oluşur; GPU belleği dahil değildir.</li>
     <li>LLM (<code class="font-mono">qwen3.5:9b</code>, <code class="font-mono">temperature = 0.2</code>, <code class="font-mono">seed = 42</code>) DGX Spark kümesindeki paylaşımlı Ollama servisiyle, 30 istekle ölçülmüştür (v3, 10 ısınma isteği, 8000 token sınırı). Önceki v2 LLM ölçümünde 2500 token sınırı nedeniyle rapor metinleri boş kaldığından o dosya geçersizdir ve bu sayfada kullanılmaz.</li>
-    <li>Doğrulama kümesi ağırlık seçimi, öğrenme oranı planlaması ve eşik seçimi için de kullanılmıştır; ayrı bir test kümesi yoktur. Optimal F1 değerleri bu nedenle iyimserdir.</li>
+    <li>Doğrulama kümesi ağırlık seçimi, öğrenme oranı planlaması ve eşik seçimi için de kullanılmıştır; Optimal F1 değerleri bu nedenle iyimserdir. Temel model ve structured_60 ayrıca <a class="underline" href="#test-kumesi">bağımsız test kümesinde</a> sınanmıştır.</li>
     <li>Ortalama AUROC, az pozitif örnekli sınıflara (Akciğer Lezyonu, Diğer Plevral Bulgular) çok duyarlıdır; modeller arasındaki küçük farklar kesin üstünlük olarak yorumlanmamalıdır.</li>
     <li>LLM raporları karar destek amaçlıdır; nihai tanı yetkisi hekimdedir.</li>
-    <li>Veri kaynağı: <code class="font-mono">results/*.csv</code>, <code class="font-mono">results/thresholds.json</code>, <code class="font-mono">results/dgxspark_llm_responses_v3.jsonl</code>, <code class="font-mono">results/llm_bridge_reports_bc.jsonl</code>, <code class="font-mono">results/llm_bridge_sayim/</code>.</li>
+    <li>Veri kaynağı: <code class="font-mono">results/*.csv</code>, <code class="font-mono">results/thresholds.json</code>, <code class="font-mono">results/dgxspark_llm_responses_v3.jsonl</code>, <code class="font-mono">results/llm_bridge_reports_bc.jsonl</code>, <code class="font-mono">results/llm_bridge_sayim/</code>, <code class="font-mono">results/external_test/</code>.</li>
   </ul>
   <p class="mt-4">CheXpert-EdgeAI · Bitirme Tezi · 2026 ·
     <a class="underline hover:text-sky-600" href="https://bitirme-tezi2026.github.io/edge-ai-medical-vision/">Canlı panel</a> ·
@@ -673,10 +697,11 @@ function renderKPIs() {
   const cards = [
     { big: '%' + fmt(red, 1), title: 'Daha küçük model', sub: `${fmt(base.size_mb)} MB → ${fmt(s60.size_mb)} MB`, foot: 'Yapısal budama, %60 oranı (<span class="font-mono">structured_60</span>)' },
     { big: fmt(spd('rpi4'), 2) + '×', title: 'Raspberry Pi 4\'te hızlanma', sub: `Çıkarım ${fmt(rb.p50_ms)} → ${fmt(rs.p50_ms)} ms (p50)`, foot: `${fmt(rb.fps, 1)} → ${fmt(rs.fps, 1)} görüntü/sn` },
-    { big: fmt(s60.chexpert5_mean_auroc, 4), title: 'CheXpert-5 AUROC', sub: `Temel model ${fmt(base.chexpert5_mean_auroc, 4)} · fark ${sg(st.chexpert5_delta_vs_baseline)}`, foot: `İstatistiksel olarak anlamlı fark yok (p = ${fmt(st.chexpert5_boot_p, 2)})` },
+    { big: fmt(s60.chexpert5_mean_auroc, 4), title: 'CheXpert-5 AUROC (doğrulama)', sub: `Temel model ${fmt(base.chexpert5_mean_auroc, 4)} · fark ${sg(st.chexpert5_delta_vs_baseline)}`, foot: `İstatistiksel olarak anlamlı fark yok (p = ${fmt(st.chexpert5_boot_p, 2)})` },
     { big: fmt(dgx.p50_ms) + ' ms', title: 'En hızlı çıkarım · DGX Spark', sub: `${fmt(dgx.fps, 1)} görüntü/sn (p50, batch = 1)`, foot: `Temel model: ${fmt(off('dgxspark', B).p50_ms)} ms` }
   ];
-  document.getElementById('keyVerdict').innerHTML = `Model <strong>${fmt(base.size_mb / s60.size_mb, 1)} kat küçüldü</strong>, Raspberry Pi 4'te <strong>${fmt(spd('rpi4'), 1)} kat hızlandı</strong>; literatürde birincil kabul edilen beş bulguda (CheXpert-5) <strong>anlamlı bir doğruluk farkı gözlenmedi</strong>.`;
+  const x5 = DATA.external.summary.find(r => r.metric === 'chexpert5');
+  document.getElementById('keyVerdict').innerHTML = `Model <strong>${fmt(base.size_mb / s60.size_mb, 1)} kat küçüldü</strong>, Raspberry Pi 4'te <strong>${fmt(spd('rpi4'), 1)} kat hızlandı</strong>; literatürde birincil kabul edilen beş bulguda (CheXpert-5) <strong>anlamlı bir doğruluk farkı gözlenmedi</strong>. Bağımsız testte (${x5.n_patients} hasta) CheXpert-5 AUROC ${fmt(x5.baseline_auroc, 3)} → ${fmt(x5.pruned_auroc, 3)} oldu (p = ${fmt(x5.boot_p, 2)}).`;
   const uns = ['unstructured_20.onnx', 'unstructured_40.onnx', 'unstructured_60.onnx'].map(m => DATA.stats.summary.find(r => r.model === m));
   const gi = p3('rpi4', S, 'gradcam_image'), gt = p3('rpi4', S, 'gradcam_text'), gb = p3('rpi4', B, 'gradcam_text');
   const find = (title, body) => `<div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5"><h3 class="font-semibold text-base">${title}</h3><p class="mt-2 text-slate-600 dark:text-slate-300 num">${body}</p></div>`;
@@ -686,8 +711,8 @@ function renderKPIs() {
     find('Açıklanabilirlik uç cihazda çalışır', `Grad-CAM açıklamalı yanıt Raspberry Pi 4'te <strong>${fmt(gb.server_total_p50_ms / 1000, 2)} → ${fmt(gt.server_total_p50_ms / 1000, 2)} sn</strong>'ye indi. Isı haritası yerine bölge metni göndermek yanıtı <strong>%${fmt((1 - gt.response_bytes_mean / gi.response_bytes_mean) * 100, 0)}</strong> küçülttü (${fmt(gi.response_bytes_mean / 1000, 1)} → ${fmt(gt.response_bytes_mean / 1000, 1)} KB).`);
   const L = DATA.llm;
   document.getElementById('keyFindings').innerHTML += find('Yerel LLM rapor yazabiliyor, ama yavaş', `Kurum içindeki qwen3.5:9b, ${L.n} görüntünün <strong>${L.filled}</strong>'unda da dolu bir Türkçe rapor üretti. Rapor başına medyan süre <strong>${fmt(L.p50_ms / 1000, 0)} sn</strong>. Raporlar biçim denetiminden geçti, ancak bazılarında bulgunun yeri hatalı kuruldu; hekim kontrolü şarttır.`);
-  const ptx = s60pc('Pneumothorax');
-  document.getElementById('keyCaveat').innerHTML = `<strong>Sonuçları okurken:</strong> Pnömotoraks'ta AUROC ${fmt(DATA.per_class[B]['Pneumothorax'], 3)} → ${fmt(DATA.per_class[S]['Pneumothorax'], 3)} düzeyine geriledi (p = ${fmt(ptx.delong_p_vs_baseline, 3)}, yalnızca ${ptx.positives} pozitif örnek). Ayrı bir test kümesi yoktur; model seçimi ve değerlendirme aynı ${st.n_images} görüntüyle yapılmıştır. LLM raporlarının klinik doğruluğu bir hekim tarafından değerlendirilmemiştir.`;
+  const ptx = s60pc('Pneumothorax'), xP = DATA.external.per_class.find(r => r.class === 'Pneumothorax');
+  document.getElementById('keyCaveat').innerHTML = `<strong>Sonuçları okurken:</strong> Pnömotoraks'ta AUROC ${fmt(DATA.per_class[B]['Pneumothorax'], 3)} → ${fmt(DATA.per_class[S]['Pneumothorax'], 3)} düzeyine geriledi (p = ${fmt(ptx.delong_p_vs_baseline, 3)}, yalnızca ${ptx.positives} pozitif örnek). Bu değerler, model seçiminde de kullanılan ${st.n_images} doğrulama görüntüsüne aittir. <a class="underline" href="#test-kumesi">Bağımsız testte</a> düşüş daha küçük ama yine anlamlıdır (${fmt(xP.baseline_auroc, 3)} → ${fmt(xP.pruned_auroc, 3)}, p = ${fmt(xP.delong_p, 4)}); budanmış modelin ısı haritaları da radyolog işaretleriyle daha az örtüşür. LLM raporlarının klinik doğruluğu bir hekim tarafından değerlendirilmemiştir.`;
   document.getElementById('kpis').innerHTML = cards.map(c => `
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
       <div class="text-3xl md:text-4xl font-extrabold tracking-tight text-sky-600 dark:text-sky-400 num">${c.big}</div>
@@ -1000,7 +1025,38 @@ function renderClassStats() {
         <li><strong>Budama:</strong> Bu bulgu için önemli kanallar çıkarılmış olabilir.</li>
         <li><strong>Ek eğitim:</strong> Budanan modeller 2 epoch fazla eğitildi, temel model eğitilmedi.</li>
       </ul>
-      <p class="mt-2">Bu olasılıklar ayrı ayrı sınanmadı. Sonuç ciddiye alınması gereken bir uyarıdır, kesin kanıt değildir; daha çok pnömotoraks örneği içeren ayrı bir test kümesiyle doğrulanmalıdır.</p></div>`;
+      <p class="mt-2">Bu olasılıklar ayrı ayrı sınanmadı. Bu tablo tek başına kesin kanıt değildir; ancak düşüş <a class="underline" href="#test-kumesi">bağımsız test kümesinde</a> de, daha küçük olarak görüldü.</p></div>`;
+}
+
+/* ======================= BAĞIMSIZ TEST ======================= */
+function renderExternal() {
+  const X = DATA.external, c5 = X.summary.find(r => r.metric === 'chexpert5'), all = X.summary.find(r => r.metric === 'mean14');
+  const ptx = X.per_class.find(r => r.class === 'Pneumothorax'), thr = c => X.thresholds.find(r => r.class === c), pt = thr('Pneumothorax'), ecm = thr('Enlarged Cardiomediastinum');
+  const cam = X.cam.filter(r => r.scope === 'tümü'), macro = cam.find(r => r.class === 'MAKRO ORTALAMA'), front = X.cam.find(r => r.scope === 'frontal' && r.class === 'MAKRO ORTALAMA');
+  const sg = (x, d = 3) => (x > 0 ? '+' : '') + fmt(x, d), pc = x => '%' + fmt(100 * x, 0);
+  const vS = DATA.stats.summary.find(r => r.model === 'structured_60.onnx'), vP = s60pc('Pneumothorax'), base = DATA.per_class['baseline_densenet121.onnx'];
+  document.getElementById('extIntro').innerHTML = `Temel model ve structured_60, CheXpert'in radyologlarca etiketlenmiş resmi test kümesinde sınandı: <strong>${c5.n_patients} hasta, ${c5.n_images} görüntü</strong>. Bu hastaların hiçbiri eğitimde veya doğrulamada yer almaz. Sorular ve kurallar sonuçlar görülmeden belirlendi; model ve eşikler test sonuçlarına göre değiştirilmedi.`;
+  const card = (cls, title, big, body) => `<div class="card rounded-2xl border ${cls} p-5"><div class="text-sm font-semibold">${title}</div><div class="mt-2 text-2xl font-extrabold num">${big}</div><div class="mt-2 text-sm text-slate-600 dark:text-slate-300 num">${body}</div></div>`;
+  document.getElementById('extCards').innerHTML =
+    card('border-slate-200 dark:border-ink-800', 'Ana soru: CheXpert-5 ortalama AUROC', `${fmt(c5.baseline_auroc, 3)} → ${fmt(c5.pruned_auroc, 3)}`, `Anlamlı fark gösterilemedi: ${sg(c5.delta)}, %95 GA [${fmt(c5.delta_ci_lo, 3)}; ${sg(c5.delta_ci_hi)}], p = ${fmt(c5.boot_p, 3)}. Bu, kayıp olmadığını kanıtlamaz. Doğrulamada fark ${sg(vS.chexpert5_delta_vs_baseline)} idi.`) +
+    card('border-rose-300 dark:border-rose-800/60', 'Önceden belirlenen ikinci soru: Pnömotoraks', `${fmt(ptx.baseline_auroc, 3)} → ${fmt(ptx.pruned_auroc, 3)}`, `Düşüş testte de görüldü ve anlamlı: ${sg(ptx.delta)}, %95 GA [${fmt(ptx.delta_ci_lo, 3)}; ${fmt(ptx.delta_ci_hi, 3)}], DeLong p = ${fmt(ptx.delong_p, 4)}. Doğrulamadaki düşüşten küçük (${fmt(base['Pneumothorax'], 3)} → ${fmt(vP.auroc, 3)}). Yalnızca ${ptx.positives} pozitif görüntü var.`) +
+    card('border-amber-300 dark:border-amber-700/60', 'Isı haritası ↔ radyolog örtüşmesi (IoU)', `${fmt(macro.baseline_iou, 3)} → ${fmt(macro.pruned_iou, 3)}`, `Budama örtüşmeyi azalttı: ${sg(macro.iou_delta)}, %95 GA [${fmt(macro.iou_delta_ci_lo, 3)}; ${fmt(macro.iou_delta_ci_hi, 3)}]. Örtüşme iki modelde de düşük.`);
+  const th = (cells) => `<thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr>${cells.map((c, i) => `<th class="py-2 pr-3 ${i ? 'text-right' : ''}">${c}</th>`).join('')}</tr></thead>`;
+  const tr = (cells, strong) => `<tr class="border-b border-slate-100 dark:border-ink-800 ${strong ? 'font-semibold' : ''}">${cells.map((c, i) => `<td class="py-1.5 pr-3 ${i ? 'text-right' : ''}">${c}</td>`).join('')}</tr>`;
+  const rows = [...X.per_class].sort((a, b) => a.delong_p - b.delong_p), expl = rows.filter(r => r.class !== 'Pneumothorax'), hints = expl.filter(r => r.delong_p < 0.05), bonf = 0.05 / expl.length;
+  document.getElementById('extTable').innerHTML = th(['Hastalık / bulgu', 'Pozitif', 'Temel', 'Yapısal %60', 'Fark', '%95 GA', 'p (DeLong)', 'Yorum']) + `<tbody>${rows.map(r => tr([esc(cn(r.class)), r.positives, fmt(r.baseline_auroc, 3), fmt(r.pruned_auroc, 3), sg(r.delta), `[${fmt(r.delta_ci_lo, 3)}; ${fmt(r.delta_ci_hi, 3)}]`, fmt(r.delong_p, 3),
+    r === ptx ? '<strong class="text-rose-600 dark:text-rose-400">Anlamlı düşüş</strong>' : r.delong_p < 0.05 ? 'İpucu: düşüş' : 'Anlamlı fark yok'])).join('')}</tbody>`;
+  document.getElementById('extNote').innerHTML = `Pnömotoraks dışındaki ${expl.length} sınıf keşif amaçlıdır. ${hints.map(r => esc(TR_CLASS[r.class])).join(' ve ')} için p &lt; 0,05 çıktı; ancak ${hints.some(r => r.delong_p < bonf) ? 'bunların bir kısmı' : 'hiçbiri'} çoklu karşılaştırma düzeltmesinden sonra (sınır ${fmt(bonf, 4)}) anlamlı ${hints.some(r => r.delong_p < bonf) ? 'kalır' : 'kalmaz'}. 14 sınıfın ortalaması ${fmt(all.baseline_auroc, 3)} → ${fmt(all.pruned_auroc, 3)} oldu (p = ${fmt(all.boot_p, 3)}, keşifsel). Doğrulamada seçilen eşiklerle structured_60, ${ptx.positives} pnömotoraks görüntüsünün ${pt.tp} tanesini buldu ve ${pt.fp} yanlış alarm verdi; Genişlemiş Kardiyomediastinum'da ise ${ecm.tp + ecm.fn} pozitifin yalnızca ${ecm.tp} tanesini buldu.`;
+  document.getElementById('extCamIntro').innerHTML = `Test kümesinde radyologların işaretlediği ${fmt(macro.n_annotations, 0)} bulguda Grad-CAM ile işaret karşılaştırıldı. <strong>IoU</strong>, iki alanın ortak kısmının toplam alana oranıdır (1 = tam örtüşme). <strong>İsabet</strong>, haritanın en sıcak noktasının işaretin içinde olmasıdır. <strong>Rastgele</strong>, gelişigüzel seçilen bir noktanın isabet olasılığıdır.`;
+  document.getElementById('extCamTable').innerHTML = th(['Bulgu', 'İşaret', 'IoU · temel', 'IoU · %60', 'İsabet · temel', 'İsabet · %60', 'Rastgele']) + `<tbody>${cam.map(r => tr([r === macro ? '10 bulgunun ortalaması' : esc(cn(r.class)), fmt(r.n_annotations, 0), fmt(r.baseline_iou, 3), fmt(r.pruned_iou, 3), pc(r.baseline_hit_rate), pc(r.pruned_hit_rate), pc(r.chance_hit_rate)], r === macro)).join('')}</tbody>`;
+  document.getElementById('extCamNote').innerHTML = `Ortalamada iki model de rastgeleden iyidir, ancak yer doğruluğu düşüktür. İsabet oranı ${pc(macro.baseline_hit_rate)} → ${pc(macro.pruned_hit_rate)} oldu (%95 GA farkı [${fmt(100 * macro.hit_delta_ci_lo, 1)}; ${fmt(100 * macro.hit_delta_ci_hi, 1)}] puan); yalnızca frontal görüntülerde bu fark belirsizdir ([${fmt(100 * front.hit_delta_ci_lo, 1)}; ${sg(100 * front.hit_delta_ci_hi, 1)}]). Haritalar 7×7 çözünürlükten büyütüldüğü için ince sınırları gösteremez. <strong>Isı haritası hastalığın yerini kesin gösteren bir araç olarak kullanılmamalıdır.</strong>`;
+  const par = X.parity, worst = Math.max(...par.map(r => r.max_abs_prob_delta));
+  document.getElementById('extLimits').innerHTML = `<div class="font-bold">Bu test neyi göstermez?</div><ul class="mt-2 list-disc pl-5 space-y-1">
+    <li><strong>Başka hastane:</strong> Test kümesi de Stanford'dan gelir. Farklı hastane ve cihazlardaki başarı bilinmiyor.</li>
+    <li><strong>Diğer modeller:</strong> Yalnızca temel model ve structured_60 sınandı; öteki budama oranları için doğrulama sonuçları geçerlidir.</li>
+    <li><strong>Az örnek:</strong> Kırık (${thr('Fracture').tp + thr('Fracture').fn}), Diğer Plevral Bulgular (${thr('Pleural Other').tp + thr('Pleural Other').fn}) ve Pnömotoraks (${ptx.positives}) gibi sınıflarda farkın büyüklüğü belirsizdir.</li>
+    <li><strong>Görüntü boyutu:</strong> Test görüntüleri eğitimdekilerden büyüktür. Aynı ${par[0].n_images} doğrulama görüntüsünün iki boyutunda CheXpert-5 AUROC en fazla ${fmt(Math.max(...par.map(r => Math.abs(r.auroc_delta))), 3)} değişti; ancak tek bir görüntüde olasılık ${fmt(worst, 2)} kadar kayabildi.</li>
+  </ul><p class="mt-2 text-xs">Betik: scripts/external_test_eval.py · Veri: CheXlocalize (<a class="underline" href="#kaynak-7">kaynak 7</a>). Lisans gereği yalnızca özet sonuçlar yayımlanır.</p>`;
 }
 
 /* ======================= 4. DONANIM ======================= */
@@ -1298,12 +1354,14 @@ function renderValidation() {
     <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">p: iki yönlü kesin McNemar testi, düzeltilmemiş. A grubunda 64562'nin düzeltilmiş raporu kullanıldı; eski raporla A ${brOld.H1.A}/${brOld.n.A} (p = ${fmt(brOld.H1.p_AC, 3)}). Klinik doğruluk değerlendirilmedi. Kaynak: results/llm_bridge_reports_bc.jsonl, results/llm_bridge_sayim/ · <a class="underline" href="https://github.com/Bitirme-tezi2026/edge-ai-medical-vision/blob/main/docs/llm_metin_koprusu_protokolu.md">protokol ve bütün ölçütler</a></p>`;
   // Sınırlılıklar bölümü
   const limCard = (title, items) => `<div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5"><h3 class="font-semibold text-base">${title}</h3><ul class="mt-2 space-y-2 list-disc pl-5 text-slate-600 dark:text-slate-300">${items.map(([h, t]) => `<li><strong>${h}</strong> ${t}</li>`).join('')}</ul></div>`;
+  const xM = DATA.external.cam.find(r => r.scope === 'tümü' && r.class === 'MAKRO ORTALAMA');
   document.getElementById('limits').innerHTML =
     limCard('Modelin ve raporların gözlenen kusurları', [
       ['Kaçırılan bulgular ve yanlış alarmlar:', `structured_60, ${eA[SM].images} görüntüde etiketli ${eA[SM].tp + eA[SM].fn} bulgunun ${eA[SM].fn} tanesini kaçırdı ve ${eA[SM].fp} yanlış alarm verdi. Temel modelde bu sayılar ${eA[BM].fn} ve ${eA[BM].fp}. Ayrıntı: <a class="underline" href="#vErr">Hatalar nereden geliyor?</a>`],
       ['Hatalar rapora taşınır:', 'LLM röntgeni görmez; modelin kaçırdığı bulgu raporda da yer almaz, yanlış alarm rapora girer.'],
       ['Bulgu yeri hatalı kurulabilir:', `Bölge metni verilen ${BR.n.A} bulgulu raporun ${BR.H1.A} tanesinde bulgu o bölgede yer alıyormuş gibi yazıldı; metin verilmeyen raporlarda bu hata görülmedi. Grad-CAM modelin baktığı yeri gösterir, hastalığın yerini kanıtlamaz. Ayrıntı: <a class="underline" href="#vBridge">metin köprüsü deneyi</a>`],
       ['Budamanın etkisi ince ayardan ayrılamaz:', 'Budanan modeller fazladan 2 epoch eğitildi, temel model eğitilmedi. Doğruluk farkları budama ile ek eğitimin birlikte etkisidir; aynı ek eğitimi alan bir temel model denenmedi. Boyut ve hız kazancı bundan etkilenmez.'],
+      ['Isı haritasının yer doğruluğu düşük:', `Radyolog işaretleriyle ortalama IoU temel modelde ${fmt(xM.baseline_iou, 2)}, structured_60'ta ${fmt(xM.pruned_iou, 2)}. Ayrıntı: <a class="underline" href="#test-kumesi">bağımsız test</a>`],
       ['Rapor süresi uzun:', `Paylaşımlı kümede rapor başına medyan ${fmt(DATA.llm.p50_ms / 1000, 0)} sn.`]
     ]) +
     limCard('Bu çalışmada ölçülmeyenler', [
@@ -1311,7 +1369,7 @@ function renderValidation() {
       ['Gerçek ağ:', 'İstemci ve sunucu aynı cihazdaydı; hastane ağı veya Wi-Fi gecikmesi ölçülmedi.'],
       ['Eş zamanlı kullanım:', 'İstekler sırayla gönderildi; aynı anda birden çok kullanıcının etkisi bilinmiyor.'],
       ['Güç tüketimi ve GPU belleği:', 'Hiçbir cihazda enerji tüketimi (watt) ölçülmedi. Bellek değerleri yalnızca sistem RAM kullanımıdır, GPU belleğini içermez.'],
-      ['Genellenebilirlik:', `Ayrı bir test kümesi veya başka bir hastanenin verisi kullanılmadı. LLM ölçümü tek model, tek istem ve doğrulama listesinin ilk ${DATA.llm.n} görüntüsüyle yapıldı.`],
+      ['Genellenebilirlik:', `<a class="underline" href="#test-kumesi">Bağımsız test kümesi</a> de aynı hastaneden (Stanford) gelir; başka bir hastanenin verisi kullanılmadı. LLM ölçümü tek model, tek istem ve doğrulama listesinin ilk ${DATA.llm.n} görüntüsüyle yapıldı.`],
       ['Ölçümler arası değişkenlik:', 'Panelde her Faz 3 senaryosu tek ölçüm turuyla temsil edilir; günler arası değişim raporlanmadı.']
     ]);
   // 4) LLM rapor denetimi (v3) + elle okuma bulguları
@@ -1403,7 +1461,7 @@ function renderCase() {
 /* ======================= BAŞLAT ======================= */
 function renderCharts() { chartDefaults(); renderP1(); renderCross(); renderPareto(); renderP2(); renderP3(); renderValidation(); }
 function init() {
-  renderKPIs(); renderStep(); renderBridge(); renderPerClass(); renderStats(); renderClassStats(); renderP3Static(); renderCaseTabs(); renderCase();
+  renderKPIs(); renderStep(); renderBridge(); renderPerClass(); renderStats(); renderClassStats(); renderExternal(); renderP3Static(); renderCaseTabs(); renderCase();
   const ep = d => [...new Set(DATA.offline[d].map(r => r.provider))].join(', ');
   document.getElementById('epDesk').textContent = `${ep('desktop_cpu')} (CPU) · ${ep('rtx3080')} (GPU)`;
   document.getElementById('epRpi').textContent = ep('rpi4');
