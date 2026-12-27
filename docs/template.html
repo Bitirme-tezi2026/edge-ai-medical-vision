@@ -418,10 +418,11 @@
   <div class="mt-5 grid lg:grid-cols-[2fr_1fr] gap-5">
     <figure class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <figcaption class="font-semibold">Pareto: AUROC ↔ p50 gecikme</figcaption>
+        <figcaption class="font-semibold">Pareto: <span id="parMetricName"></span> ↔ p50 gecikme</figcaption>
+        <div id="parMetricBtns" class="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-ink-800 overflow-hidden text-xs no-print" role="group" aria-label="Pareto doğruluk ölçütü seçici"></div>
         <div id="parDevBtns" class="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-ink-800 overflow-hidden text-xs no-print" role="group" aria-label="Pareto donanım seçici"></div>
       </div>
-      <p class="text-xs text-slate-500 dark:text-slate-400">Sol üst köşe en iyisidir. Kesikli çizgi, başka hiçbir modelin hem daha hızlı hem daha doğru olmadığı Pareto-optimal modelleri birleştirir. Gecikme aralığı dar olan donanımlarda x ekseni doğrusal, geniş olanlarda logaritmiktir.</p>
+      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Sol üst köşe en iyisidir. Kesikli çizgi, başka hiçbir modelin hem daha hızlı hem daha doğru olmadığı Pareto-optimal modelleri birleştirir. Gecikme aralığı dar olan donanımlarda x ekseni doğrusal, geniş olanlarda logaritmiktir.</p>
       <div class="chart-box mt-3 h-80"><canvas id="chPareto" role="img" aria-label="Pareto saçılım grafiği"></canvas></div>
     </figure>
     <div class="card rounded-2xl border border-slate-200 dark:border-ink-800 p-5 text-sm">
@@ -686,7 +687,7 @@ function bindSeg(container, key, onPick) {
 }
 
 /* ======================= STATE ======================= */
-const state = { p1Dev: 'dgxspark', parDev: 'dgxspark', p2Mode: 'pct', p2Dev: 'dgxspark', p3Dev: 'dgxspark', bridge: 'b64', step: 0, caseIdx: 0, sortK: null, sortDir: 1 };
+const state = { p1Dev: 'dgxspark', parDev: 'dgxspark', parMetric: 'c5', p2Mode: 'pct', p2Dev: 'dgxspark', p3Dev: 'dgxspark', bridge: 'b64', step: 0, caseIdx: 0, sortK: null, sortDir: 1 };
 
 /* ======================= 1. KPI ======================= */
 function renderKPIs() {
@@ -844,7 +845,8 @@ function renderP1() {
   document.getElementById('unsSize').textContent = `${fmt(acc('unstructured_60.onnx').size_mb)} MB`;
   document.getElementById('unsNote').innerHTML = `${DEV_LABEL[d]}: temel model p50 <strong class="num">${fmt(b.p50_ms)} ms</strong>; yapısal olmayan %20 / %40 / %60 p50 <strong class="num">${u.map(x => fmt(x.p50_ms)).join(' / ')} ms</strong>.`;
   const spd = b.p50_ms / s60.p50_ms;
-  document.getElementById('s60Note').innerHTML = `Boyut <strong class="num">${fmt(acc('baseline_densenet121.onnx').size_mb)} → ${fmt(acc('structured_60.onnx').size_mb)} MB</strong>; ${DEV_LABEL[d]} üzerinde p50 <strong class="num">${fmt(b.p50_ms)} → ${fmt(s60.p50_ms)} ms</strong> (<strong class="num">${fmt(spd, 2)}×</strong> hızlanma), 13 sınıf ortalama AUROC farkı <strong class="num">${fmt(acc('structured_60.onnx').delta_auroc, 4)}</strong>.`;
+  const st60 = DATA.stats.summary.find(r => r.model === 'structured_60.onnx');
+  document.getElementById('s60Note').innerHTML = `Boyut <strong class="num">${fmt(acc('baseline_densenet121.onnx').size_mb)} → ${fmt(acc('structured_60.onnx').size_mb)} MB</strong>; ${DEV_LABEL[d]} üzerinde p50 <strong class="num">${fmt(b.p50_ms)} → ${fmt(s60.p50_ms)} ms</strong> (<strong class="num">${fmt(spd, 2)}×</strong> hızlanma). AUROC farkı CheXpert-5'te <strong class="num">${st60.chexpert5_delta_vs_baseline > 0 ? '+' : ''}${fmt(st60.chexpert5_delta_vs_baseline, 4)}</strong> (p = ${fmt(st60.chexpert5_boot_p, 2)}), 13 sınıf ortalamasında <strong class="num">${fmt(acc('structured_60.onnx').delta_auroc, 4)}</strong> (p = ${fmt(st60.mean13_boot_p, 2)}); ikisi de anlamlı değildir.`;
   const notes = {
     rpi4: `Bellek bant genişliği kısıtlı ARM CPU'da kazanç budama oranıyla neredeyse doğrusal ölçeklenir: S-20 ${fmt(s20.p50_ms)} ms, S-40 ${fmt(s40.p50_ms)} ms, S-60 ${fmt(s60.p50_ms)} ms.`,
     desktop_cpu: `Gözlem: masaüstü CPU'da S-20 (${fmt(s20.p50_ms)} ms) temel modelden (${fmt(b.p50_ms)} ms) yavaştır; düzensiz kanal sayıları vektörleştirilmiş çekirdeklerin verimini düşürebilir. Kazanç %40'tan itibaren belirginleşir.`,
@@ -986,20 +988,21 @@ function renderClassInsights() {
       `Literatürde standart kabul edilen 5 sınıfta (Atelektazi, Kardiyomegali, Konsolidasyon, Ödem, Plevral Efüzyon) structured_60 ortalama AUROC'u <strong class="num">${fmt(acc(S).chexpert5_mean_auroc, 4)}</strong>, temel modelinki <strong class="num">${fmt(acc(B).chexpert5_mean_auroc, 4)}</strong> değerindedir. Model %${fmt((1 - acc(S).size_mb / acc(B).size_mb) * 100, 1)} küçülürken bu sınıfların ortalamasında anlamlı bir fark gözlenmemiştir (p = ${fmt(DATA.stats.summary.find(r => r.model === S).chexpert5_boot_p, 2)}).`) +
     card('border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15', '⚠️ Az örnekli sınıflar ortalamayı oynatır',
       `Akciğer Lezyonu AUROC'u yedi model arasında <strong class="num">${fmt(llLo, 3)}–${fmt(llHi, 3)}</strong>, Diğer Plevral Bulgular <strong class="num">${fmt(poLo, 3)}–${fmt(poHi, 3)}</strong> aralığında değişir. Bunun nedeni, doğrulama kümesinde bu sınıfların pozitif örneğinin çok az olmasıdır: Akciğer Lezyonu ${s60pc('Lung Lesion').positives}, Diğer Plevral Bulgular ${s60pc('Pleural Other').positives}.`);
-  const rows = MODELS.map(m => ({ m, all: meanAuc(m), ex: meanAuc(m, LOW_SUPPORT) }));
+  const rows = MODELS.map(m => ({ m, all: meanAuc(m), ex: meanAuc(m, LOW_SUPPORT), c5: acc(m).chexpert5_mean_auroc }));
   const rank = (k) => { const s = rows.slice().sort((a, b) => b[k] - a[k]); return m => s.findIndex(r => r.m === m) + 1; };
-  const rAll = rank('all'), rEx = rank('ex');
+  const rAll = rank('all'), rEx = rank('ex'), rC5 = rank('c5');
   document.getElementById('sensTable').innerHTML = `
     <thead class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-ink-800"><tr>
       <th class="py-2 pr-3">Model</th><th class="py-2 pr-3 text-right">Ort. AUROC (13 sınıf)</th><th class="py-2 pr-3 text-right">Sıra</th>
-      <th class="py-2 pr-3 text-right">Akciğer Lezyonu + Diğer Plevral hariç (11 sınıf)</th><th class="py-2 pr-3 text-right">Sıra</th><th class="py-2 pr-3 text-right">Sıra değişimi</th></tr></thead>
+      <th class="py-2 pr-3 text-right">Akciğer Lezyonu + Diğer Plevral hariç (11 sınıf)</th><th class="py-2 pr-3 text-right">Sıra</th><th class="py-2 pr-3 text-right">Sıra değişimi</th><th class="py-2 pr-3 text-right">CheXpert-5 AUROC</th><th class="py-2 pr-3 text-right">Sıra</th></tr></thead>
     <tbody>${rows.map(r => { const dr = rAll(r.m) - rEx(r.m); return `<tr class="border-b border-slate-100 dark:border-ink-800">
       <td class="py-1.5 pr-3"><span class="swatch mr-2" style="background:${css(FAM_VAR[family(r.m)])}"></span>${MODEL_LABEL[r.m]}</td>
       <td class="py-1.5 pr-3 text-right">${fmt(r.all, 4)}</td><td class="py-1.5 pr-3 text-right">${rAll(r.m)}</td>
       <td class="py-1.5 pr-3 text-right">${fmt(r.ex, 4)}</td><td class="py-1.5 pr-3 text-right">${rEx(r.m)}</td>
-      <td class="py-1.5 pr-3 text-right ${dr > 0 ? 'text-emerald-600 dark:text-emerald-400' : dr < 0 ? 'text-rose-600 dark:text-rose-400' : ''}">${dr > 0 ? '▲ ' + dr : dr < 0 ? '▼ ' + (-dr) : '—'}</td></tr>`; }).join('')}</tbody>`;
+      <td class="py-1.5 pr-3 text-right ${dr > 0 ? 'text-emerald-600 dark:text-emerald-400' : dr < 0 ? 'text-rose-600 dark:text-rose-400' : ''}">${dr > 0 ? '▲ ' + dr : dr < 0 ? '▼ ' + (-dr) : '—'}</td>
+      <td class="py-1.5 pr-3 text-right">${fmt(r.c5, 4)}</td><td class="py-1.5 pr-3 text-right">${rC5(r.m)}</td></tr>`; }).join('')}</tbody>`;
   const u40 = rows.find(r => r.m === 'unstructured_40.onnx'), s40 = rows.find(r => r.m === 'structured_40.onnx');
-  document.getElementById('sensNote').innerHTML = `Yalnızca iki sınıf çıkarıldığında sıralama belirgin biçimde değişir: yapısal olmayan %40 ${rAll(u40.m)}. sıradan ${rEx(u40.m)}. sıraya, yapısal %40 ise ${rAll(s40.m)}. sıradan ${rEx(s40.m)}. sıraya geçer. Bu nedenle ortalama AUROC'taki küçük farklar istatistiksel olarak sağlam değildir; CheXpert-5 ve sınıf bazlı sonuçlarla birlikte yorumlanmalıdır. Değerler results/per_class_auroc.csv'den hesaplanmıştır (13 sınıf ortalaması accuracy_summary.csv ile aynıdır; yuvarlama nedeniyle son basamak 1 fark edebilir).`;
+  document.getElementById('sensNote').innerHTML = `Yalnızca iki sınıf çıkarıldığında sıralama belirgin biçimde değişir: yapısal olmayan %40 ${rAll(u40.m)}. sıradan ${rEx(u40.m)}. sıraya, yapısal %40 ise ${rAll(s40.m)}. sıradan ${rEx(s40.m)}. sıraya geçer. Bu iki sınıfı içermeyen CheXpert-5'te de yapısal olmayan %40 ${rC5(u40.m)}. sıradadır. Bu nedenle ortalama AUROC'taki küçük farklar istatistiksel olarak sağlam değildir; CheXpert-5 ve sınıf bazlı sonuçlarla birlikte yorumlanmalıdır. Değerler results/per_class_auroc.csv'den hesaplanmıştır (13 sınıf ortalaması accuracy_summary.csv ile aynıdır; yuvarlama nedeniyle son basamak 1 fark edebilir).`;
 }
 
 // Hastalık bazında tablo: pozitif sayısı, AUROC farkı ve DeLong p (structured_60 vs temel)
@@ -1083,13 +1086,23 @@ function renderCross() {
 function pareto(pts) { // düşük gecikme, yüksek AUROC
   return pts.filter(p => !pts.some(q => q !== p && q.x <= p.x && q.y >= p.y && (q.x < p.x || q.y > p.y))).sort((a, b) => a.x - b.x);
 }
+const PAR_METRIC = {
+  c5: { label: 'CheXpert-5', key: 'chexpert5_mean_auroc', axis: 'CheXpert-5 AUROC', min: 0.85, max: 0.89 },
+  all: { label: '13 sınıf ortalaması', key: 'mean_auroc', axis: 'Ortalama AUROC (13 sınıf)', min: 0.78, max: 0.85 }
+};
 function renderPareto() {
   const d = state.parDev;
-  const pts = MODELS.map(m => ({ x: off(d, m).p50_ms, y: acc(m).mean_auroc, m }));
+  const mt = PAR_METRIC[state.parMetric];
+  const pts = MODELS.map(m => ({ x: off(d, m).p50_ms, y: acc(m)[mt.key], m }));
+  document.getElementById('parMetricName').textContent = mt.axis;
   const front = pareto(pts);
   const xs = pts.map(p => p.x), lo = Math.min(...xs), hi = Math.max(...xs), useLog = hi / lo > 3, pad = (hi - lo) * 0.08;
   const fastest = pts.reduce((a, b) => (b.x < a.x ? b : a));
-  document.getElementById('parNote').innerHTML = `Bu donanımda en düşük gecikmeli model: <strong>${MODEL_LABEL[fastest.m]}</strong> (${fmt(fastest.x)} ms). Ortalama AUROC, az örnekli sınıflara çok duyarlı olduğundan (bkz. Faz 1 duyarlılık analizi) sınır üzerindeki küçük AUROC farkları kesin bir üstünlük olarak yorumlanmamalıdır. Yapısal %60 en küçük modeldir (${fmt(acc('structured_60.onnx').size_mb)} MB) ve CheXpert-5 AUROC'unda temel modelden anlamlı bir farkı gözlenmemiştir.`;
+  const c5Low = DATA.stats.summary.filter(r => r.chexpert5_boot_p !== null && r.chexpert5_boot_p < 0.05 && r.chexpert5_delta_vs_baseline < 0);
+  const parWarn = state.parMetric === 'c5'
+    ? `Temel modele göre yalnızca ${c5Low.map(r => SHORT[r.model]).join(', ')} modellerinde düşüş görüldü (düzeltilmemiş p < 0,05); diğer modellerde anlamlı fark yoktur. Birbirine yakın noktalar arasındaki küçük farklar üstünlük olarak yorumlanmamalıdır.`
+    : 'Ortalama AUROC, az örnekli sınıflara çok duyarlı olduğundan (bkz. Faz 1 duyarlılık analizi) sınır üzerindeki küçük AUROC farkları kesin bir üstünlük olarak yorumlanmamalıdır.';
+  document.getElementById('parNote').innerHTML = `Bu donanımda en düşük gecikmeli model: <strong>${MODEL_LABEL[fastest.m]}</strong> (${fmt(fastest.x)} ms). ${parWarn} Yapısal %60 en küçük modeldir (${fmt(acc('structured_60.onnx').size_mb)} MB)${state.parMetric === 'c5' ? '.' : " ve CheXpert-5 AUROC'unda temel modelden anlamlı bir farkı gözlenmemiştir."}`;
   document.getElementById('parDevName').textContent = DEV_LABEL[d];
   document.getElementById('parList').innerHTML = front.map(p => `<li class="flex justify-between gap-2"><span><span class="swatch mr-2" style="background:${css(FAM_VAR[family(p.m)])}"></span>${MODEL_LABEL[p.m]}</span><span class="num text-slate-500 dark:text-slate-400">${fmt(p.x)} ms · ${fmt(p.y, 4)}</span></li>`).join('');
   const fams = ['baseline', 'structured', 'unstructured'];
@@ -1106,7 +1119,7 @@ function renderPareto() {
         x: useLog
           ? { type: 'logarithmic', title: { display: true, text: `p50 gecikme (ms, log ölçek) — ${DEV_LABEL[d]}` }, ticks: { callback: v => [1, 2, 3, 4, 5, 10, 20, 50, 100, 200, 300, 500].includes(v) ? v : '' } }
           : { type: 'linear', suggestedMin: Math.max(0, lo - pad), suggestedMax: hi + pad, title: { display: true, text: `p50 gecikme (ms, doğrusal ölçek) — ${DEV_LABEL[d]}` }, ticks: { maxTicksLimit: 9, callback: v => fmt(v, hi - lo < 3 ? 2 : 1) } },
-        y: { min: 0.78, max: 0.85, title: { display: true, text: 'Ortalama AUROC' }, ticks: { stepSize: 0.01, callback: v => fmt(v, 2) } }
+        y: { min: mt.min, max: mt.max, title: { display: true, text: mt.axis }, ticks: { stepSize: 0.01, callback: v => fmt(v, 2) } }
       }
     },
     plugins: [{ id: 'lbl', afterDatasetsDraw(ch) { const ctx = ch.ctx; ctx.save(); ctx.font = '11px Inter, sans-serif'; ctx.fillStyle = css('--text-2');
@@ -1115,6 +1128,7 @@ function renderPareto() {
       ch.data.datasets.forEach((ds, i) => { if (!ds.data[0] || !ds.data[0].m) return; ch.getDatasetMeta(i).data.forEach((el, j) => {
         const t = SHORT[ds.data[j].m], w = ctx.measureText(t).width;
         const cands = [[el.x + 11, el.y + 4], [el.x - 11 - w, el.y + 4], [el.x - w / 2, el.y - 12], [el.x - w / 2, el.y + 20]];
+        if (front.some(p => p.m === ds.data[j].m)) cands.unshift(cands.splice(2, 1)[0]); // sınır çizgisi etiketin üstünden geçmesin
         const hit = (x, y) => boxes.some(b => x < b[0] + b[2] && x + w > b[0] && y - 11 < b[1] && y > b[1] - (b[2] === 18 ? 18 : 11));
         const [x, y] = cands.find(([x, y]) => !hit(x, y)) || cands[0];
         boxes.push([x, y, w]); ctx.fillText(t, x, y); }); }); ctx.restore(); } }]
@@ -1486,6 +1500,9 @@ function init() {
   document.getElementById('p1Foot').innerHTML = `Ortalama AUROC, tanımlı 13 sınıfın ortalamasıdır (Kırık sınıfında doğrulama kümesinde pozitif örnek yoktur). Optimal F1 ise <strong>14 sınıfın</strong> ortalamasıdır ve Kırık için F1 = 0 değerini içerir (<span class="font-mono">evaluate_all.py</span>). Doğrulama kümesi: ${valN.join(' / ')} görüntü. CheXpert-5: Atelektazi, Kardiyomegali, Konsolidasyon, Ödem, Plevral Efüzyon. Tablodaki AUROC ve F1 değerleri accuracy_summary.csv'den gelir ve donanıma göre değişmez. Aşağıdaki F1 karşılaştırması ise seçili donanımın kendi ölçümüdür; cihazlar arasındaki küçük sayısal farklar nedeniyle aynı modelde son basamaklar değişebilir (temel model: ${fmt(Math.min(...f1B), 4)}–${fmt(Math.max(...f1B), 4)}).`;
   const devBtns = (id, key, list, cur) => { const el = document.getElementById(id); el.innerHTML = list.map(d => segBtn(key, d, DEV_LABEL[d], d === cur)).join(''); return el; };
   bindSeg(devBtns('p1DevBtns', 'p1dev', DEVICES, state.p1Dev), 'p1dev', v => { state.p1Dev = v; renderP1(); });
+  const parMetricEl = document.getElementById('parMetricBtns');
+  parMetricEl.innerHTML = Object.keys(PAR_METRIC).map(k => segBtn('parmetric', k, PAR_METRIC[k].label, k === state.parMetric)).join('');
+  bindSeg(parMetricEl, 'parmetric', v => { state.parMetric = v; renderPareto(); });
   bindSeg(devBtns('parDevBtns', 'pardev', DEVICES, state.parDev), 'pardev', v => { state.parDev = v; renderPareto(); });
   bindSeg(devBtns('p2DevBtns', 'p2dev', DEVICES, state.p2Dev), 'p2dev', v => { state.p2Dev = v; renderP2(); });
   bindSeg(devBtns('p3DevBtns', 'p3dev', P3_DEVICES, state.p3Dev), 'p3dev', v => { state.p3Dev = v; renderP3(); });
