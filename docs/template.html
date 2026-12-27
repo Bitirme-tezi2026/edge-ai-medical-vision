@@ -700,7 +700,7 @@ function renderKPIs() {
   const sg = (x, d = 4) => (x > 0 ? '+' : '') + fmt(x, d);
   const x5 = DATA.external.summary.find(r => r.metric === 'chexpert5');
   const cards = [
-    { big: '%' + fmt(red, 1), title: 'Daha küçük model dosyası', sub: `${fmt(base.size_mb)} MB → ${fmt(s60.size_mb)} MB (yapısal budama, %60)`, foot: `Raspberry Pi 4'te RAM: modelin eklediği ${fmt(rb.model_ram_delta_mb, 1)} → ${fmt(rs.model_ram_delta_mb, 1)} MB (−%${fmt((1 - rs.model_ram_delta_mb / rb.model_ram_delta_mb) * 100, 0)}), programın toplamı ${fmt(rb.process_ram_mb, 1)} → ${fmt(rs.process_ram_mb, 1)} MB (−%${fmt((1 - rs.process_ram_mb / rb.process_ram_mb) * 100, 0)})` },
+    { big: '%' + fmt(red, 1), title: 'Daha küçük model dosyası', sub: `${fmt(base.size_mb)} MB → ${fmt(s60.size_mb)} MB (yapısal budama, %60)`, foot: `Raspberry Pi 4'te RAM: modelin eklediği ${fmt(rb.model_ram_delta_mb, 1)} → ${fmt(rs.model_ram_delta_mb, 1)} MB (−%${fmt((1 - rs.model_ram_delta_mb / rb.model_ram_delta_mb) * 100, 0)}), programın toplamı (ölçüm için yüklenen ${st.n_images} görüntü dahil) ${fmt(rb.process_ram_mb, 1)} → ${fmt(rs.process_ram_mb, 1)} MB (−%${fmt((1 - rs.process_ram_mb / rb.process_ram_mb) * 100, 0)})` },
     { big: fmt(spd('rpi4'), 2) + '×', title: 'Raspberry Pi 4\'te hızlanma', sub: `Çıkarım ${fmt(rb.p50_ms)} → ${fmt(rs.p50_ms)} ms (p50)`, foot: `${fmt(rb.fps, 1)} → ${fmt(rs.fps, 1)} görüntü/sn` },
     { big: fmt(s60.chexpert5_mean_auroc, 4), title: 'CheXpert-5 AUROC (doğrulama)', sub: `Temel model ${fmt(base.chexpert5_mean_auroc, 4)} · fark ${sg(st.chexpert5_delta_vs_baseline)}`, foot: `Anlamlı fark yok (p = ${fmt(st.chexpert5_boot_p, 2)}). Bağımsız testte de yok: ${fmt(x5.baseline_auroc, 3)} → ${fmt(x5.pruned_auroc, 3)} (p = ${fmt(x5.boot_p, 2)})` },
     { big: fmt(dgx.p50_ms) + ' ms', title: 'En hızlı çıkarım · DGX Spark', sub: `${fmt(dgx.fps, 1)} görüntü/sn (p50, batch = 1)`, foot: `Temel model: ${fmt(off('dgxspark', B).p50_ms)} ms` }
@@ -874,13 +874,16 @@ function renderRam() {
   });
   const b = off(d, 'baseline_densenet121.onnx'), s = off(d, 'structured_60.onnx');
   const rng = MODELS.map(m => off(d, m).process_ram_mb);
+  // benchmark_onnx.py bütün görüntüleri float32 1×3×224×224 olarak önceden belleğe yükler
+  const nImg = DATA.stats.summary[0].n_images, imgMb = nImg * 3 * 224 * 224 * 4 / 1024 ** 2;
+  const imgNote = `<p class="mt-2">Tepe RAM, ölçümden önce belleğe yüklenen ${nImg} görüntüyü de içerir (yaklaşık <strong class="num">${fmt(imgMb, 0)} MB</strong>).${gpu ? '' : ' Görüntülerin tek tek geldiği gerçek kullanımda bu yük olmaz; budamanın etkisini modelin ek belleği (Δ) gösterir.'}</p>`;
   document.getElementById('ramNote').innerHTML = gpu
     ? `<div class="font-bold">Bellek · ${DEV_LABEL[d]} (CUDA)</div>
        <p class="mt-2">Tepe host RAM <strong class="num">${fmt(Math.min(...rng), 1)}–${fmt(Math.max(...rng), 1)} MB</strong> aralığındadır ve model boyutuyla orantılı değildir (temel ${fmt(b.process_ram_mb, 1)} MB, structured_60 ${fmt(s.process_ram_mb, 1)} MB).</p>
-       <p class="mt-2">CUDA yürütme sağlayıcısında host belleğini CUDA bağlamı, cuDNN/cuBLAS kütüphaneleri ve çalışma alanı tamponları belirler; ağırlıklar GPU belleğinde (DGX Spark'ta birleşik bellekte) tutulur. Bu nedenle GPU cihazlarında RAM sütunu model karşılaştırması için değil, oturumun host ayak izi olarak yorumlanmalıdır.</p>`
+       <p class="mt-2">CUDA yürütme sağlayıcısında host belleğini CUDA bağlamı, cuDNN/cuBLAS kütüphaneleri ve çalışma alanı tamponları belirler; ağırlıklar GPU belleğinde (DGX Spark'ta birleşik bellekte) tutulur. Bu nedenle GPU cihazlarında RAM sütunu model karşılaştırması için değil, oturumun host ayak izi olarak yorumlanmalıdır.</p>${imgNote}`
     : `<div class="font-bold">Bellek · ${DEV_LABEL[d]} (CPU)</div>
        <p class="mt-2">Tepe RAM, model boyutuyla birlikte düzenli azalır: temel <strong class="num">${fmt(b.process_ram_mb, 1)} MB</strong> → structured_60 <strong class="num">${fmt(s.process_ram_mb, 1)} MB</strong> (%${fmt((1 - s.process_ram_mb / b.process_ram_mb) * 100, 1)} azalma). Modelin ek belleği (Δ) ${fmt(b.model_ram_delta_mb, 1)} → ${fmt(s.model_ram_delta_mb, 1)} MB.</p>
-       <p class="mt-2">Yapısal olmayan modeller temel modelle aynı belleği kullanır (sıfırlar da saklanır).${d === 'rpi4' ? ' 2 GB RAM\'li Raspberry Pi 4\'te en büyük model bile fiziksel belleğin yaklaşık %' + fmt(Math.max(...rng) / 2048 * 100, 1) + ' kadarını kullanır.' : ''}</p>`;
+       <p class="mt-2">Yapısal olmayan modeller temel modelle aynı belleği kullanır (sıfırlar da saklanır).${d === 'rpi4' ? ' 2 GB RAM\'li Raspberry Pi 4\'te en büyük model bile fiziksel belleğin yaklaşık %' + fmt(Math.max(...rng) / 2048 * 100, 1) + ' kadarını kullanır.' : ''}</p>${imgNote}`;
 }
 function renderStats() {
   const S = DATA.stats.summary, pv = p => (p === null || p === undefined) ? '—' : fmt(p, 3);
